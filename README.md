@@ -4,10 +4,12 @@ Byg lyd med blokke, og se [Strudel](https://strudel.cc)-koden skrive sig selv im
 
 Første blok er en **oscillator** med:
 
+- **Toner**: et loop på 4, 8 eller 16 trin, som du spiller ind på et klaviatur (`note("c3 d#3 g3 ~")`). Tasterne `A`–`Æ` er de hvide tangenter, `W E T Y U O P` de sorte, `Z` og `X` skifter oktav, `Backspace` giver pause, og pilene flytter trinnet.
 - **Bølgeform**: sinus, trekant, savtak eller firkant (`.s("sawtooth")`)
 - **Envelope**: attack, decay, sustain og release (`.attack(0.01)` …)
 - **Filter**: lavpas, højpas eller båndpas med frekvens og resonans (`.lpf(1200).lpq(6)`)
 - **Gain** (`.gain(0.7)`)
+- **Visning**: Strudels egen scope, spektrum og pianoroll (`._scope()`, `._spectrum()`, `._pianoroll()`)
 
 Koden på skærmen er præcis den, der spiller. Kopier den til strudel.cc, så lyder den ens.
 
