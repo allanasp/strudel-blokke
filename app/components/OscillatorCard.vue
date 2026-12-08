@@ -269,7 +269,10 @@
     color: var(--note);
   }
 
+  /* The notes shorten with an ellipsis; as a flex item it may shrink below its text */
   .card__notes {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     color: var(--ink-3);
     font-family: ui-monospace, 'SF Mono', Menlo, monospace;
