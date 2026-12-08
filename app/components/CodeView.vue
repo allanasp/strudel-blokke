@@ -18,11 +18,59 @@
       }
     }
   );
+
+  /* The code as text, as it reads on screen, ready to paste into strudel.cc */
+  const text = computed(() =>
+    props.lines.map((l) => (l.method ? `${l.lead}${l.method}(${l.arg})` : '')).join('\n')
+  );
+
+  const copied = ref(false);
+  let reset: ReturnType<typeof setTimeout> | undefined;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text.value);
+    } catch {
+      /* Without the clipboard API, copy through a hidden text field */
+      const area = Object.assign(document.createElement('textarea'), { value: text.value });
+      area.style.cssText = 'position:fixed;opacity:0';
+      document.body.append(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    copied.value = true;
+    clearTimeout(reset);
+    reset = setTimeout(() => (copied.value = false), 1600);
+  }
+  onBeforeUnmount(() => clearTimeout(reset));
 </script>
 
 <template>
   <figure class="code">
-    <figcaption class="code__label">Strudel</figcaption>
+    <figcaption class="code__head">
+      <span class="code__label">Strudel</span>
+      <span class="code__actions">
+        <button type="button" class="code__copy" :aria-label="copied ? 'Koden er kopieret' : 'Kopier koden til strudel.cc'" @click="copy">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path
+              v-if="copied"
+              d="M3 8.5l3 3 7-7"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <g v-else fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+              <path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" />
+            </g>
+          </svg>
+          {{ copied ? 'Kopieret' : 'Kopier' }}
+        </button>
+        <a class="code__open" href="https://strudel.cc" target="_blank" rel="noopener">strudel.cc</a>
+      </span>
+    </figcaption>
     <pre class="code__pre" aria-live="polite"><code><span
       v-for="line in props.lines"
       :key="`${line.key}-${flashes[line.key] ?? 0}`"
@@ -37,6 +85,56 @@
     display: grid;
     gap: 12px;
     align-content: start;
+  }
+
+  .code__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .code__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+  }
+
+  .code__copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid rgb(242 237 224 / 0.16);
+    border-radius: 8px;
+    background: rgb(242 237 224 / 0.04);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+    transition: color 120ms var(--ease), border-color 120ms var(--ease);
+  }
+
+  .code__copy:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .code__copy:focus-visible,
+  .code__open:focus-visible {
+    outline: 2px solid var(--note);
+    outline-offset: 3px;
+  }
+
+  .code__open {
+    color: var(--ink-3);
+    font-size: 15px;
+  }
+
+  .code__open:hover {
+    color: var(--ink);
   }
 
   .code__label {
