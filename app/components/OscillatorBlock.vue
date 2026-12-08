@@ -1,9 +1,9 @@
 <script setup lang="ts">
   /* The first block: an oscillator with waveform, envelope, filter and gain.
      The code beside it is written from the settings, and it is what plays. */
-  import { codeLines, defaultOscillator, toRunCode, type FilterType, type Waveform } from '~/utils/oscillator';
+  import { codeLines, freshOscillator, toRunCode, type FilterType, type Waveform } from '~/utils/oscillator';
 
-  const settings = reactive({ ...defaultOscillator });
+  const settings = reactive(freshOscillator());
   const lines = computed(() => codeLines(settings));
   const code = computed(() => toRunCode(settings));
   const views = computed(() => ({ spectrum: settings.spectrum, pianoroll: settings.pianoroll }));
@@ -37,13 +37,33 @@
     { value: 'bpf', label: 'Båndpas' }
   ];
 
+  /* The block's sound as Strudel's own settings, for a single note from the piano */
+  const filterKeys: Record<FilterType, [string, string]> = {
+    lpf: ['cutoff', 'resonance'],
+    hpf: ['hcutoff', 'hresonance'],
+    bpf: ['bandf', 'bandq']
+  };
+  const sound = computed(() => {
+    const [f, q] = filterKeys[settings.filter];
+    return {
+      s: settings.waveform,
+      attack: settings.attack,
+      decay: settings.decay,
+      sustain: settings.sustain,
+      release: settings.release,
+      gain: settings.gain,
+      [f]: settings.cutoff,
+      [q]: settings.resonance
+    };
+  });
+
   const viewOptions = [
     { value: 'scope', label: 'Scope', hint: 'bølgen' },
     { value: 'spectrum', label: 'Spektrum', hint: 'frekvenserne' },
     { value: 'pianoroll', label: 'Pianoroll', hint: 'tonerne' }
   ] as const;
 
-  const reset = () => Object.assign(settings, defaultOscillator);
+  const reset = () => Object.assign(settings, freshOscillator());
 </script>
 
 <template>
@@ -60,10 +80,7 @@
         </button>
       </header>
 
-      <div class="group">
-        <label class="group__title" for="notes">Toner</label>
-        <input id="notes" v-model.lazy="settings.notes" class="notes" type="text" spellcheck="false" />
-      </div>
+      <PianoSequencer v-model:step-count="settings.stepCount" :steps="settings.steps" :sound="sound" />
 
       <fieldset class="group">
         <legend class="group__title">Bølgeform</legend>
@@ -242,8 +259,7 @@
   }
 
   .block__play:focus-visible,
-  .block__reset:focus-visible,
-  .notes:focus-visible {
+  .block__reset:focus-visible {
     outline: 2px solid var(--note);
     outline-offset: 3px;
   }
@@ -300,16 +316,6 @@
     gap: 16px 24px;
   }
 
-  .notes {
-    min-height: 44px;
-    padding: 0 14px;
-    border: 1px solid rgb(242 237 224 / 0.16);
-    border-radius: 8px;
-    background: rgb(242 237 224 / 0.04);
-    color: var(--ink);
-    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-    font-size: 15px;
-  }
 
   .seg {
     display: flex;

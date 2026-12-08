@@ -78,5 +78,24 @@ export function useStrudel() {
     return true;
   }
 
-  return { playing: readonly(playing), error: readonly(error), play, stop, update, drawScope };
+  /* Play one note right away, with the block's sound, when a piano key is pressed */
+  async function preview(midi: number, sound: Record<string, string | number>) {
+    try {
+      const s = await load();
+      const ctx = s.getAudioContext();
+      await s.superdough({ ...sound, note: midi }, ctx.currentTime + 0.01, 0.25);
+    } catch {
+      /* A note that cannot play is not worth an error on screen */
+    }
+  }
+
+  /* Which step of a loop with this many steps is sounding now; -1 when stopped */
+  function currentStep(count: number) {
+    if (!playing.value || !strudel) return -1;
+    const t = (strudel as unknown as { getTime?: () => number }).getTime?.();
+    if (typeof t !== 'number' || t < 0) return -1;
+    return Math.floor((t % 1) * count) % count;
+  }
+
+  return { playing: readonly(playing), error: readonly(error), play, stop, update, drawScope, preview, currentStep };
 }

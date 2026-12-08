@@ -3,8 +3,16 @@
 export type Waveform = 'sine' | 'triangle' | 'sawtooth' | 'square';
 export type FilterType = 'lpf' | 'hpf' | 'bpf';
 
+export const stepCounts = [4, 8, 16] as const;
+export type StepCount = (typeof stepCounts)[number];
+
+/* A rest in the loop */
+export const REST = '~';
+
 export interface OscillatorSettings {
-  notes: string;
+  /* Always 16 steps; the loop plays the first stepCount of them */
+  steps: string[];
+  stepCount: StepCount;
   waveform: Waveform;
   attack: number;
   decay: number;
@@ -21,7 +29,8 @@ export interface OscillatorSettings {
 }
 
 export const defaultOscillator: OscillatorSettings = {
-  notes: '<c3 eb3 g3 bb2>*4',
+  steps: ['c3', 'd#3', 'g3', 'a#2', 'c3', 'd#3', 'g3', 'a#2', 'c3', 'd#3', 'g3', 'c4', 'a#3', 'g3', 'd#3', 'a#2'],
+  stepCount: 8,
   waveform: 'sawtooth',
   attack: 0.01,
   decay: 0.2,
@@ -48,11 +57,17 @@ export interface CodeLine {
   arg: string;
 }
 
+/* A fresh copy, so the steps are never shared between two settings */
+export const freshOscillator = (): OscillatorSettings => ({
+  ...defaultOscillator,
+  steps: [...defaultOscillator.steps]
+});
+
 const round = (value: number, digits: number) => Number(value.toFixed(digits)).toString();
 
 export function codeLines(s: OscillatorSettings): CodeLine[] {
   return [
-    { key: 'notes', method: 'note', arg: JSON.stringify(s.notes) },
+    { key: 'steps', method: 'note', arg: JSON.stringify(s.steps.slice(0, s.stepCount).join(' ')) },
     { key: 'waveform', method: 's', arg: JSON.stringify(s.waveform) },
     { key: 'attack', method: 'attack', arg: round(s.attack, 3) },
     { key: 'decay', method: 'decay', arg: round(s.decay, 3) },
