@@ -2,7 +2,7 @@
 
 Byg lyd med blokke, og se [Strudel](https://strudel.cc)-koden skrive sig selv imens. Hver knap og skyder svarer til én linje kode. Når du ændrer noget, lyser den linje op, så du kan se, hvad du lige har gjort.
 
-Første blok er en **oscillator**. Hver oscillator er et kort, du folder ud og ind. Med **Tilføj oscillator** får du op til fire, og de spiller samtidig, hver som sit eget mønster (`$: note(…)`). **Mute** slår én fra (`_$:`), og **Fjern** tager den væk. Computertasterne spiller i det kort, der er åbent og sidst rørt; det har en blå kant.
+Første blok er en **oscillator**. Hver oscillator er et kort, du folder ud og ind. Med **Tilføj oscillator** får du op til fire, og de spiller samtidig, hver som sit eget mønster (`$: note(…)`). **Omdøb** giver den et navn, som også bliver mønstrets navn i koden: Bas bliver `bas: note(…)`. **Mute** slår én fra (`_$:` eller `_bas:`), og **Fjern** tager den væk. Computertasterne spiller i det kort, der er åbent og sidst rørt; det har en blå kant.
 
 Hver oscillator har:
 

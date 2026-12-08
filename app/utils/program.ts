@@ -39,10 +39,37 @@ const pianoroll = (id: number, ctx: string, bars: number) =>
   /* The pianoroll only draws notes that carry its id as a tag */
   `.tag(${id}).pianoroll({ id: ${id}, ctx: ${ctx}, cycles: ${Math.max(2, bars)}, playhead: 0.5, active: '${note}', inactive: '${ink3}', playheadColor: '${ink}', fill: 1, fillActive: 1 })`;
 
+/* A card's name as a Strudel label: Øverste stemme becomes øverste_stemme, which Strudel
+   reads like $:, so bas: note(…) plays and _bas: is muted. A name that starts with a digit
+   gets an o in front, and a name used twice gets a number after. */
+export function labelsOf(oscillators: OscillatorSettings[]): Map<number, string> {
+  const used = new Map<string, number>();
+  const labels = new Map<number, string>();
+  for (const o of oscillators) {
+    if (!o.name) {
+      labels.set(o.id, '$');
+      continue;
+    }
+    let label = o.name
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}_]+/gu, '_')
+      .replace(/^_+|_+$/g, '');
+    if (!label) label = 'o';
+    if (/^\p{N}/u.test(label)) label = `o${label}`;
+    const n = (used.get(label) ?? 0) + 1;
+    used.set(label, n);
+    labels.set(o.id, n > 1 ? `${label}${n}` : label);
+  }
+  return labels;
+}
+
 /* The code on screen, line by line */
 export function programLines(oscillators: OscillatorSettings[], tempo: Tempo): CodeLine[] {
-  /* One oscillator that plays is plain note(…); several, or a muted one, get $: and _$: */
-  const labelled = oscillators.length > 1 || oscillators.some((o) => o.muted);
+  /* One oscillator that plays is plain note(…); several, a muted one or a named one get
+     a label, $: or its name, and a muted one has _ in front */
+  const labelled = oscillators.length > 1 || oscillators.some((o) => o.muted || o.name);
+  const labels = labelsOf(oscillators);
   const head: CodeLine[] = [
     { key: 'tempo', lead: '', method: 'setcpm', arg: tempoArg(tempo) },
     { key: 'tempo:gap', lead: '', method: '', arg: '' }
@@ -51,7 +78,7 @@ export function programLines(oscillators: OscillatorSettings[], tempo: Tempo): C
     oscillators.flatMap((o, i) => {
       const lines: CodeLine[] = calls(o).map((c, j) => ({
         key: `${o.id}:${c.key}`,
-        lead: j === 0 ? (labelled ? (o.muted ? '_$: ' : '$: ') : '') : '  .',
+        lead: j === 0 ? (labelled ? `${o.muted ? '_' : ''}${labels.get(o.id)}: ` : '') : '  .',
         method: c.method,
         arg: c.arg
       }));
