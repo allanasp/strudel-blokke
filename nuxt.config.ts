@@ -1,5 +1,5 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
-const siteUrl = 'https://strudel-blok.allanasp.dk';
+const siteUrl = 'https://strudel.allanasp.dk';
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',

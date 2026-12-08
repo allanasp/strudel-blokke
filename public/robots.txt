@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://strudel-blok.allanasp.dk/sitemap.xml
+Sitemap: https://strudel.allanasp.dk/sitemap.xml
