@@ -150,6 +150,34 @@
     gap: 16px;
   }
 
+  /* On a phone the code sits at the bottom of the screen, so it is in view while you turn the knobs */
+  @media (max-width: 820px) {
+    .block__code {
+      top: auto;
+      bottom: 0;
+      margin: 0 -20px -24px;
+      padding: 12px 20px 16px;
+      border-top: 1px solid rgb(242 237 224 / 0.12);
+      background: rgb(10 10 9 / 0.96);
+      backdrop-filter: blur(8px);
+    }
+
+    .block__code :deep(.code__label),
+    .block__hint {
+      display: none;
+    }
+
+    .block__code :deep(.code__pre) {
+      padding: 10px 0;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .block__code :deep(.code__line) {
+      padding: 0 12px;
+    }
+  }
+
   .block__head {
     display: flex;
     align-items: center;
