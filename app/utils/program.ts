@@ -1,6 +1,7 @@
 /* The whole program: the tempo, every oscillator, and Strudel's views of them.
 
-   The tempo comes first, setcpm(bpm/4): one cycle is one bar of four beats.
+   The tempo comes first, setcpm(bpm/beats): one cycle is one bar, and a bar has as many
+   beats as the song counts, four in 4/4, three in 3/4 or 9/8.
    On screen each oscillator is its own pattern, $: note(…)…, the way the Strudel workshop
    plays several things at once; a muted one is _$:. Its views are written after it, as
    ._scope(), ._spectrum() and ._pianoroll(), like in the Strudel REPL. What runs is the same
@@ -8,8 +9,12 @@
    stack drawn once more, all together, beside the code. */
 import { calls, chain, viewKeys, type CodeLine, type OscillatorSettings } from './oscillator';
 
-export const MIN_BPM = 40;
+export const MIN_BPM = 30;
 export const MAX_BPM = 240;
+
+/* Beats in a bar: 2 (6/8), 3 (3/4, 9/8) or 4 (4/4, 12/8) */
+export const beatCounts = [2, 3, 4] as const;
+export type Tempo = { bpm: number; beats: number };
 
 /* The ids Strudel keeps its analysers and drawing loops under. Each oscillator has its
    own analyser, so its scope and spectrum show it alone; the mixed scope adds them up. */
@@ -22,8 +27,9 @@ export const canvasKey = (view: 'spectrum' | 'pianoroll', owner: number | 'mix')
 const canvas = (view: 'spectrum' | 'pianoroll', owner: number | 'mix') =>
   `window.__blokke.ctx('${canvasKey(view, owner)}')`;
 
-/* The tempo line, as the Strudel workshop writes it: four beats to a cycle */
-const tempo = (bpm: number) => `setcpm(${bpm}/4)`;
+/* The tempo line, as the Strudel workshop writes it: beats per minute over beats per cycle */
+const tempoArg = (t: Tempo) => `${t.bpm}/${t.beats}`;
+const tempoLine = (t: Tempo) => `setcpm(${tempoArg(t)})`;
 
 const ink = '#f2ede0';
 const ink3 = '#9a9486';
@@ -34,11 +40,11 @@ const pianoroll = (id: number, ctx: string, bars: number) =>
   `.tag(${id}).pianoroll({ id: ${id}, ctx: ${ctx}, cycles: ${Math.max(2, bars)}, playhead: 0.5, active: '${note}', inactive: '${ink3}', playheadColor: '${ink}', fill: 1, fillActive: 1 })`;
 
 /* The code on screen, line by line */
-export function programLines(oscillators: OscillatorSettings[], bpm: number): CodeLine[] {
+export function programLines(oscillators: OscillatorSettings[], tempo: Tempo): CodeLine[] {
   /* One oscillator that plays is plain note(…); several, or a muted one, get $: and _$: */
   const labelled = oscillators.length > 1 || oscillators.some((o) => o.muted);
   const head: CodeLine[] = [
-    { key: 'tempo', lead: '', method: 'setcpm', arg: `${bpm}/4` },
+    { key: 'tempo', lead: '', method: 'setcpm', arg: tempoArg(tempo) },
     { key: 'tempo:gap', lead: '', method: '', arg: '' }
   ];
   return head.concat(
@@ -72,14 +78,14 @@ function voice(o: OscillatorSettings) {
 }
 
 /* What actually runs */
-export function programCode(oscillators: OscillatorSettings[], bpm: number): string {
+export function programCode(oscillators: OscillatorSettings[], tempo: Tempo): string {
   const playing = oscillators.filter((o) => !o.muted);
-  if (playing.length === 0) return `${tempo(bpm)}\nsilence`;
+  if (playing.length === 0) return `${tempoLine(tempo)}\nsilence`;
   const indent = (text: string) => text.replace(/^/gm, '  ');
   const body =
     playing.length === 1 ? voice(playing[0]!) : `stack(\n${playing.map((o) => indent(voice(o))).join(',\n')}\n)`;
   const bars = Math.max(...playing.map((o) => o.bars));
-  return [tempo(bpm), body, `  ${pianoroll(MIX_PIANOROLL_ID, canvas('pianoroll', 'mix'), bars)}`].join('\n');
+  return [tempoLine(tempo), body, `  ${pianoroll(MIX_PIANOROLL_ID, canvas('pianoroll', 'mix'), bars)}`].join('\n');
 }
 
 /* The drawing loops this program runs; any other loop is ended when it starts */

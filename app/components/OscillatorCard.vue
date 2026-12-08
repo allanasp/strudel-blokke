@@ -68,7 +68,10 @@
 
   /* Back to how this oscillator started, keeping its place */
   const reset = () =>
-    Object.assign(s, newOscillator(s.id, props.number - 1), { muted: s.muted, views: { ...s.views } });
+    Object.assign(s, newOscillator(s.id, props.number - 1), { muted: s.muted, views: { ...s.views }, name: s.name });
+
+  /* A song names its voices; otherwise the card is counted */
+  const title = computed(() => s.name ?? `Oscillator ${props.number}`);
 </script>
 
 <template>
@@ -88,7 +91,7 @@
         <svg class="card__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
-        <h2 :id="`${uid}-title`" class="card__title">Oscillator {{ number }}</h2>
+        <h2 :id="`${uid}-title`" class="card__title">{{ title }}</h2>
         <svg class="card__wave" viewBox="0 0 28 24" width="24" height="20" aria-hidden="true">
           <path :d="waveform.path" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
         </svg>
@@ -109,7 +112,7 @@
           v-if="canRemove"
           type="button"
           class="card__action"
-          :aria-label="`Fjern oscillator ${number}`"
+          :aria-label="`Fjern ${title}`"
           @click="emit('remove')"
         >
           Fjern

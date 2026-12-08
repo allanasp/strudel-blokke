@@ -17,6 +17,8 @@ export function vowelsToMini(vowels: Vowel[], bars: number) {
 export interface OscillatorSettings {
   /* Which oscillator this is; it keeps its code lines apart from the others' */
   id: number;
+  /* What it plays in a song, like Bas or Melodi; without one it is Oscillator 1, 2 … */
+  name?: string;
   /* A muted oscillator is left out, written _$: like in the Strudel workshop */
   muted: boolean;
   /* Always 4 bars of 16 steps; the loop plays the first bars × stepCount of them */

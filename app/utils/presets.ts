@@ -12,8 +12,9 @@ export interface Preset {
   /* A line about where it comes from and what to listen for */
   about: string;
   bpm: number;
+  /* Beats in a bar, which the tempo counts: 3 in 3/4 and in 9/8 */
+  beats: number;
   oscillators: (Partial<Omit<OscillatorSettings, 'id' | 'grid'>> & {
-    name?: string;
     bars: BarCount;
     stepCount: StepCount;
     /* One string per bar */
@@ -28,7 +29,7 @@ function bar(words: string) {
 }
 
 export function oscillatorsOf(preset: Preset, firstId: number): OscillatorSettings[] {
-  return preset.oscillators.map(({ score, name: _name, ...settings }, i) => {
+  return preset.oscillators.map(({ score, ...settings }, i) => {
     const base = newOscillator(firstId + i, i);
     const grid = Array.from({ length: MAX_BARS }, (_, b) => bar(score[b] ?? score[b % score.length]!));
     return { ...base, ...settings, grid, views: { ...base.views, ...settings.views } };
@@ -55,6 +56,7 @@ export const presets: Preset[] = [
     title: 'Start',
     about: 'En savtak, der spiller et lille riff. Herfra bygger du selv.',
     bpm: 120,
+    beats: 4,
     oscillators: [
       {
         bars: 1,
@@ -69,8 +71,9 @@ export const presets: Preset[] = [
     by: 'Claude Debussy',
     about:
       'De første fire takter af Clair de lune fra Suite bergamasque (1905), i 9/8 og Des-dur. Tre stemmer: tersene øverst, en stemme i midten og tersene nedenunder. I takt 3 deler to toner et slag: [db5 f5].',
-    /* Andante très expressif: a bar of 9/8 takes about 4.6 seconds */
-    bpm: 52,
+    /* Andante très expressif: three dotted quarters at 39, a bar of 9/8 in about 4.6 seconds */
+    bpm: 39,
+    beats: 3,
     oscillators: [
       {
         name: 'Øverste stemme',
@@ -119,8 +122,9 @@ export const presets: Preset[] = [
     by: 'Erik Satie',
     about:
       'Takt 5 til 8 af Gymnopédie nr. 1 (1888), i 3/4, hvor melodien kommer ind. Bassen skifter mellem G og D på første slag, akkorderne Gmaj7 og Dmaj7 ligger på andet og tredje, og melodien svæver ovenover. Lent et douloureux: langsomt og smertefuldt.',
-    /* A quarter note at about 69: one bar of three beats every 2.6 seconds */
-    bpm: 92,
+    /* A quarter note at 69: one bar of three beats every 2.6 seconds */
+    bpm: 69,
+    beats: 3,
     oscillators: [
       {
         name: 'Bas',

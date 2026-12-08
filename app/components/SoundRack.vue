@@ -2,7 +2,7 @@
   /* The rack: the oscillators, each a card that folds out with its own views, and beside
      them what they make together: play and stop, the tempo, the mixed views, and the code. */
   import { newOscillator, type OscillatorSettings } from '~/utils/oscillator';
-  import { MAX_BPM, MIN_BPM, analyserId, drawIds, programCode, programLines } from '~/utils/program';
+  import { MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, programCode, programLines } from '~/utils/program';
   import { oscillatorsOf, presets, type Preset } from '~/utils/presets';
 
   const MAX_OSCILLATORS = 4;
@@ -13,14 +13,16 @@
   /* The open card the computer keys play */
   const activeId = ref(1);
 
-  /* The tempo of the whole rack, in beats per minute; a bar is four beats */
+  /* The tempo of the whole rack, in beats per minute, and how many beats make a bar */
   const bpm = ref(120);
+  const beats = ref(4);
   const setBpm = (value: number) => {
     if (Number.isFinite(value)) bpm.value = Math.round(Math.min(MAX_BPM, Math.max(MIN_BPM, value)));
   };
 
-  const lines = computed(() => programLines(oscillators, bpm.value));
-  const code = computed(() => programCode(oscillators, bpm.value));
+  const tempo = computed(() => ({ bpm: bpm.value, beats: beats.value }));
+  const lines = computed(() => programLines(oscillators, tempo.value));
+  const code = computed(() => programCode(oscillators, tempo.value));
   const drawn = computed(() => drawIds(oscillators));
   /* The mixed scope adds up the oscillators that play */
   const mixAnalysers = computed(() => oscillators.filter((o) => !o.muted).map(analyserId));
@@ -87,6 +89,7 @@
     next.forEach((o, i) => (openCards[o.id] = i === 0));
     activeId.value = next[0]!.id;
     bpm.value = preset.bpm;
+    beats.value = preset.beats;
   }
 
   function remove(id: number) {
@@ -186,6 +189,12 @@
             <span class="bpm__unit">BPM</span>
           </label>
           <button type="button" class="bpm__step" aria-label="Hurtigere" :disabled="bpm >= MAX_BPM" @click="setBpm(bpm + 1)">+</button>
+          <label class="beats" title="Slag pr. takt: tempoet tæller dem">
+            <select v-model.number="beats" class="beats__select" aria-label="Slag pr. takt">
+              <option v-for="n in beatCounts" :key="n" :value="n">{{ n }}</option>
+            </select>
+            <span class="bpm__unit">slag/takt</span>
+          </label>
         </div>
       </div>
 
@@ -374,6 +383,34 @@
   .bpm__unit {
     color: var(--ink-3);
     font-size: 13px;
+  }
+
+  .beats {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-left: 12px;
+  }
+
+  .beats__select {
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 1px solid rgb(242 237 224 / 0.3);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+
+  .beats__select option {
+    background: var(--bg);
+  }
+
+  .beats__select:focus-visible {
+    outline: 2px solid var(--note);
+    outline-offset: 3px;
   }
 
   .bpm__step {
