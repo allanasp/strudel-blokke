@@ -24,6 +24,15 @@
     props.lines.map((l) => (l.method ? `${l.lead}${l.method}(${l.arg})` : '')).join('\n')
   );
 
+  /* A link that opens the code on strudel.cc, the way Strudel shares code itself:
+     the text as UTF-8, in base64, after the # (it stays in the browser, it is not sent) */
+  const strudelLink = computed(() => {
+    const bytes = new TextEncoder().encode(text.value);
+    let binary = '';
+    for (const b of bytes) binary += String.fromCharCode(b);
+    return `https://strudel.cc/#${encodeURIComponent(btoa(binary))}`;
+  });
+
   const copied = ref(false);
   let reset: ReturnType<typeof setTimeout> | undefined;
   async function copy() {
@@ -68,7 +77,19 @@
           </svg>
           {{ copied ? 'Kopieret' : 'Kopier' }}
         </button>
-        <a class="code__open" href="https://strudel.cc" target="_blank" rel="noopener">strudel.cc</a>
+        <a class="code__copy" :href="strudelLink" target="_blank" rel="noopener" aria-label="Åbn koden på strudel.cc, i en ny fane">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path
+              d="M9 2.5h4.5V7M13.5 2.5L7 9M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          Åbn i strudel.cc
+        </a>
       </span>
     </figcaption>
     <pre class="code__pre" aria-live="polite"><code><span
@@ -97,11 +118,12 @@
   .code__actions {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     margin-left: auto;
   }
 
   .code__copy {
+    text-decoration: none;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -122,19 +144,9 @@
     border-color: var(--ink);
   }
 
-  .code__copy:focus-visible,
-  .code__open:focus-visible {
+  .code__copy:focus-visible {
     outline: 2px solid var(--note);
     outline-offset: 3px;
-  }
-
-  .code__open {
-    color: var(--ink-3);
-    font-size: 15px;
-  }
-
-  .code__open:hover {
-    color: var(--ink);
   }
 
   .code__label {
