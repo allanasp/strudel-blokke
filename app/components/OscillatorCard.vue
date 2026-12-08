@@ -70,8 +70,28 @@
   const reset = () =>
     Object.assign(s, newOscillator(s.id, props.number - 1), { muted: s.muted, views: { ...s.views }, name: s.name });
 
-  /* A song names its voices; otherwise the card is counted */
-  const title = computed(() => s.name ?? `Oscillator ${props.number}`);
+  /* A song names its voices, and you can name any card; otherwise it is counted */
+  const fallback = computed(() => `Oscillator ${props.number}`);
+  const title = computed(() => s.name || fallback.value);
+
+  const renaming = ref(false);
+  const draft = ref('');
+  const nameInput = ref<HTMLInputElement>();
+  async function startRename() {
+    draft.value = title.value;
+    renaming.value = true;
+    await nextTick();
+    nameInput.value?.focus();
+    nameInput.value?.select();
+  }
+  /* An empty name, or the counted one, goes back to counting */
+  function commitRename() {
+    if (!renaming.value) return;
+    const name = draft.value.trim();
+    s.name = name && name !== fallback.value ? name : undefined;
+    renaming.value = false;
+  }
+  const cancelRename = () => (renaming.value = false);
 </script>
 
 <template>
@@ -81,7 +101,21 @@
     @pointerdown="emit('activate')"
   >
     <header class="card__head">
+      <form v-if="renaming" class="card__rename" @submit.prevent="commitRename">
+        <input
+          ref="nameInput"
+          v-model="draft"
+          class="card__name"
+          type="text"
+          maxlength="28"
+          :placeholder="fallback"
+          aria-label="Navn på oscillatoren"
+          @blur="commitRename"
+          @keydown.esc.prevent="cancelRename"
+        />
+      </form>
       <button
+        v-else
         type="button"
         class="card__toggle"
         :aria-expanded="open"
@@ -99,6 +133,15 @@
       </button>
 
       <div class="card__actions">
+        <button
+          v-if="!renaming"
+          type="button"
+          class="card__action"
+          :aria-label="`Omdøb ${title}`"
+          @click="startRename"
+        >
+          Omdøb
+        </button>
         <button
           type="button"
           class="card__action"
@@ -282,6 +325,32 @@
     font-size: 13px;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  .card__rename {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    align-items: center;
+    padding-left: 28px;
+  }
+
+  .card__name {
+    width: 100%;
+    max-width: 22ch;
+    padding: 0 0 2px;
+    border: 0;
+    border-bottom: 1px solid var(--note);
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 28px;
+    line-height: 1;
+  }
+
+  .card__name:focus-visible {
+    outline: none;
   }
 
   .card__actions {
