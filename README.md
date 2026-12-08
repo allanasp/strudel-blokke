@@ -12,7 +12,7 @@ Hver oscillator har:
 - **Envelope**: attack, decay, sustain og release (`.attack(0.01)` …)
 - **Filter**: lavpas, højpas eller båndpas med frekvens og resonans (`.lpf(1200).lpq(6)`)
 - **Gain** (`.gain(0.7)`)
-- **Visning**: Strudels egen scope, spektrum og pianoroll (`._scope()`, `._spectrum()`, `._pianoroll()`)
+- **Visning**: Strudels egen scope, spektrum og pianoroll for netop den oscillator (`._scope()`, `._spectrum()`, `._pianoroll()`). De bliver vist på kortet, også når det er foldet sammen. Ved siden af koden står en samlet scope og pianoroll for alle oscillatorer.
 
 **Tempo** sættes i BPM for det hele, 40–240. En takt er fire slag, så koden starter med `setcpm(120/4)`, som i Strudels workshop.
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-  /* The rack: the oscillators, each a card that folds out, and beside them what they make
-     together: play and stop, Strudel's views of the sound, and the code that plays. */
+  /* The rack: the oscillators, each a card that folds out with its own views, and beside
+     them what they make together: play and stop, the tempo, the mixed views, and the code. */
   import { newOscillator, type OscillatorSettings } from '~/utils/oscillator';
-  import { MAX_BPM, MIN_BPM, programCode, programLines, viewKeys, type Views } from '~/utils/program';
+  import { MAX_BPM, MIN_BPM, analyserId, drawIds, programCode, programLines } from '~/utils/program';
 
   const MAX_OSCILLATORS = 4;
 
@@ -12,17 +12,17 @@
   /* The open card the computer keys play */
   const activeId = ref(1);
 
-  const views = reactive<Views>({ scope: true, spectrum: false, pianoroll: true });
-
   /* The tempo of the whole rack, in beats per minute; a bar is four beats */
   const bpm = ref(120);
   const setBpm = (value: number) => {
     if (Number.isFinite(value)) bpm.value = Math.round(Math.min(MAX_BPM, Math.max(MIN_BPM, value)));
   };
 
-  const lines = computed(() => programLines(oscillators, views, bpm.value));
-  const code = computed(() => programCode(oscillators, views, bpm.value));
-  const drawn = computed(() => ({ spectrum: views.spectrum, pianoroll: views.pianoroll }));
+  const lines = computed(() => programLines(oscillators, bpm.value));
+  const code = computed(() => programCode(oscillators, bpm.value));
+  const drawn = computed(() => drawIds(oscillators));
+  /* The mixed scope adds up the oscillators that play */
+  const mixAnalysers = computed(() => oscillators.filter((o) => !o.muted).map(analyserId));
 
   const { playing, error, play, stop, update } = useStrudel();
 
@@ -58,12 +58,6 @@
     if (activeId.value === id) activeId.value = oscillators[Math.max(0, i - 1)]!.id;
   }
 
-  const viewOptions = [
-    { value: 'scope', label: 'Scope', hint: 'bølgen' },
-    { value: 'spectrum', label: 'Spektrum', hint: 'frekvenserne' },
-    { value: 'pianoroll', label: 'Pianoroll', hint: 'tonerne' }
-  ] as const satisfies { value: (typeof viewKeys)[number]; label: string; hint: string }[];
-
   const firstWave = computed(() => oscillators.find((o) => o.id === activeId.value)?.waveform ?? 'sawtooth');
 </script>
 
@@ -76,6 +70,7 @@
         v-model:open="openCards[osc.id]!"
         :settings="osc"
         :number="i + 1"
+        :playing="playing"
         :active="activeId === osc.id"
         :can-remove="oscillators.length > 1"
         @activate="activeId = osc.id"
@@ -122,18 +117,15 @@
           </label>
           <button type="button" class="bpm__step" aria-label="Hurtigere" :disabled="bpm >= MAX_BPM" @click="setBpm(bpm + 1)">+</button>
         </div>
-        <div class="seg rack__views" role="group" aria-label="Visning">
-          <label v-for="v in viewOptions" :key="v.value" class="seg__item">
-            <input v-model="views[v.value]" class="seg__radio" type="checkbox" />
-            <span class="seg__face">{{ v.label }}</span>
-          </label>
-        </div>
       </div>
 
+      <!-- Everything together: the waves added up, and all the notes -->
       <StrudelViews
-        :scope="views.scope"
-        :spectrum="views.spectrum"
-        :pianoroll="views.pianoroll"
+        owner="mix"
+        :analysers="mixAnalysers"
+        scope
+        :spectrum="false"
+        pianoroll
         :playing="playing"
         :waveform="firstWave"
       />
@@ -141,7 +133,8 @@
       <p v-if="error" class="rack__error" role="alert">{{ error }}</p>
       <p v-else class="rack__hint">
         Koden skriver sig selv, når du ændrer noget. Det, der lige er ændret, lyser blåt. Hver oscillator er sit
-        eget mønster, <code>$:</code>, og de spiller samtidig. Kopier koden til
+        eget mønster, <code>$:</code>, og de spiller samtidig. Visningerne ovenfor viser dem alle sammen;
+        hver oscillator kan få sine egne. Kopier koden til
         <a href="https://strudel.cc" target="_blank" rel="noopener">strudel.cc</a>, så spiller den det samme.
       </p>
     </aside>
@@ -302,13 +295,6 @@
     outline-offset: 3px;
   }
 
-  .rack__views :deep(.seg__face),
-  .rack__views .seg__face {
-    min-height: 34px;
-    padding: 0 12px;
-    font-size: 14px;
-  }
-
   .rack__hint,
   .rack__error {
     margin: 0;
@@ -359,10 +345,6 @@
 
     .rack__out :deep(.code__line) {
       padding: 0 12px;
-    }
-
-    .rack__views {
-      display: none;
     }
   }
 </style>

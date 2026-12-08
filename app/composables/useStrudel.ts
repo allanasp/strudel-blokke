@@ -1,14 +1,13 @@
 /* One Strudel engine for the page. It is loaded on the first press of play,
    because browsers only allow sound after a click, and Strudel needs window. */
-import { ANALYSER_ID, PIANOROLL_ID } from '~/utils/program';
-
 type StrudelModule = typeof import('@strudel/web');
-type Views = { spectrum: boolean; pianoroll: boolean };
 
 const playing = ref(false);
 const error = ref('');
 let strudel: StrudelModule | null = null;
 let ready: Promise<unknown> | null = null;
+/* The drawing loops the running code started */
+let drawing: number[] = [];
 
 async function load() {
   if (!strudel) {
@@ -34,10 +33,12 @@ function endDrawing(ids: number[]) {
   ids.forEach((id) => silence?.draw?.(() => {}, { id }));
 }
 
-async function run(code: string, views: Views) {
+async function run(code: string, ids: number[]) {
   try {
     const s = await load();
-    endDrawing([!views.spectrum && ANALYSER_ID, !views.pianoroll && PIANOROLL_ID].filter((id) => id !== false));
+    /* A view that was turned off, or an oscillator taken away, stops drawing */
+    endDrawing(drawing.filter((id) => !ids.includes(id)));
+    drawing = ids;
     await s.evaluate(code);
     error.value = '';
   } catch (e) {
@@ -46,36 +47,39 @@ async function run(code: string, views: Views) {
 }
 
 export function useStrudel() {
-  async function play(code: string, views: Views) {
+  async function play(code: string, ids: number[]) {
     playing.value = true;
-    await run(code, views);
+    await run(code, ids);
   }
 
   function stop() {
     playing.value = false;
     strudel?.hush();
-    endDrawing([ANALYSER_ID, PIANOROLL_ID]);
+    endDrawing(drawing);
+    drawing = [];
   }
 
   /* While it plays, every change is played at once */
-  async function update(code: string, views: Views) {
-    if (playing.value) await run(code, views);
+  async function update(code: string, ids: number[]) {
+    if (playing.value) await run(code, ids);
   }
 
-  /* The live signal, drawn with Strudel's own scope on the block's canvas */
-  function drawScope(ctx: CanvasRenderingContext2D, color: string) {
-    if (!strudel) return false;
-    const analyser = (strudel.analysers as Record<number, AnalyserNode | undefined>)[ANALYSER_ID];
-    if (!analyser) return false;
-    strudel.drawTimeScope(analyser, {
-      ctx,
-      color,
-      thickness: 2 * devicePixelRatio,
-      scale: 1,
-      pos: 0.5,
-      id: ANALYSER_ID
-    });
-    return true;
+  /* The live signal of these analysers, added together; null before any of them has sound */
+  const buffers = new Map<number, Float32Array<ArrayBuffer>>();
+  function wave(ids: number[]): Float32Array | null {
+    if (!strudel || !playing.value) return null;
+    const analysers = strudel.analysers as Record<number, AnalyserNode | undefined>;
+    let sum: Float32Array | null = null;
+    for (const id of ids) {
+      const a = analysers[id];
+      if (!a) continue;
+      let buf = buffers.get(id);
+      if (buf?.length !== a.fftSize) buffers.set(id, (buf = new Float32Array(a.fftSize)));
+      a.getFloatTimeDomainData(buf);
+      if (!sum) sum = Float32Array.from(buf);
+      else for (let i = 0; i < Math.min(sum.length, buf.length); i++) sum[i]! += buf[i]!;
+    }
+    return sum;
   }
 
   /* Play one note right away, with the block's sound, when a piano key is pressed */
@@ -98,5 +102,5 @@ export function useStrudel() {
     return { bar: Math.floor(t) % bars, step: Math.floor((t % 1) * count) % count };
   }
 
-  return { playing: readonly(playing), error: readonly(error), play, stop, update, drawScope, preview, currentStep };
+  return { playing: readonly(playing), error: readonly(error), play, stop, update, wave, preview, currentStep };
 }

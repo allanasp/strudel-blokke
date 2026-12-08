@@ -37,7 +37,13 @@ export interface OscillatorSettings {
   cutoff: number;
   resonance: number;
   gain: number;
+  /* Strudel's views of this oscillator alone, ._scope() and the others in its code */
+  views: OscillatorViews;
 }
+
+export const viewKeys = ['scope', 'spectrum', 'pianoroll'] as const;
+export type ViewKey = (typeof viewKeys)[number];
+export type OscillatorViews = Record<ViewKey, boolean>;
 
 export const defaultOscillator: OscillatorSettings = {
   id: 1,
@@ -59,7 +65,8 @@ export const defaultOscillator: OscillatorSettings = {
   filter: 'lpf',
   cutoff: 1200,
   resonance: 6,
-  gain: 0.7
+  gain: 0.7,
+  views: { scope: true, spectrum: false, pianoroll: true }
 };
 
 /* The resonance method that belongs to each filter */
@@ -72,7 +79,8 @@ export function newOscillator(id: number, nth = 0): OscillatorSettings {
     ...defaultOscillator,
     id,
     grid: defaultOscillator.grid.map((bar) => [...bar]),
-    vowels: [...defaultOscillator.vowels]
+    vowels: [...defaultOscillator.vowels],
+    views: { ...defaultOscillator.views }
   };
   if (nth === 1) {
     base.grid[0] = ['c2', '_', '_', '_', 'g1', '_', 'a#1', '_', ...Array.from({ length: 8 }, () => '~')];

@@ -2,13 +2,15 @@
   /* One oscillator: notes, waveform, envelope, filter and gain. It folds out from a header
      that shows what it plays, and it can be muted or taken away. */
   import { gridToMini } from '~/utils/notes';
-  import { newOscillator, type FilterType, type OscillatorSettings, type Waveform } from '~/utils/oscillator';
+  import { newOscillator, type FilterType, type OscillatorSettings, type ViewKey, type Waveform } from '~/utils/oscillator';
+  import { analyserId } from '~/utils/program';
 
   const props = defineProps<{
     settings: OscillatorSettings;
     number: number;
     active: boolean;
     canRemove: boolean;
+    playing: boolean;
   }>();
   const emit = defineEmits<{ activate: []; remove: [] }>();
   const open = defineModel<boolean>('open', { required: true });
@@ -57,8 +59,16 @@
   /* What the folded card shows of its notes */
   const notesSummary = computed(() => gridToMini(s.grid, s.bars, s.stepCount));
 
+  /* Strudel's views of this oscillator alone; they stay in sight when the card is folded */
+  const viewOptions: { value: ViewKey; label: string; hint: string }[] = [
+    { value: 'scope', label: 'Scope', hint: 'bølgen' },
+    { value: 'spectrum', label: 'Spektrum', hint: 'frekvenserne' },
+    { value: 'pianoroll', label: 'Pianoroll', hint: 'tonerne' }
+  ];
+
   /* Back to how this oscillator started, keeping its place */
-  const reset = () => Object.assign(s, newOscillator(s.id, props.number - 1), { muted: s.muted });
+  const reset = () =>
+    Object.assign(s, newOscillator(s.id, props.number - 1), { muted: s.muted, views: { ...s.views } });
 </script>
 
 <template>
@@ -106,6 +116,18 @@
         </button>
       </div>
     </header>
+
+    <StrudelViews
+      class="card__views"
+      :owner="s.id"
+      :analysers="[analyserId(s)]"
+      :scope="s.views.scope"
+      :spectrum="s.views.spectrum"
+      :pianoroll="s.views.pianoroll"
+      :playing="playing && !s.muted"
+      :waveform="s.waveform"
+      small
+    />
 
     <div v-show="open" :id="`${uid}-body`" class="card__body">
       <PianoSequencer
@@ -160,6 +182,17 @@
       <fieldset class="group">
         <legend class="group__title">Styrke</legend>
         <RangeControl v-model="s.gain" label="Gain" :min="0" :max="1.2" :step="0.01" />
+      </fieldset>
+
+      <fieldset class="group">
+        <legend class="group__title">Visning</legend>
+        <div class="seg">
+          <label v-for="v in viewOptions" :key="v.value" class="seg__item">
+            <input v-model="s.views[v.value]" class="seg__radio" type="checkbox" />
+            <span class="seg__face">{{ v.label }} <span class="seg__hint">{{ v.hint }}</span></span>
+          </label>
+        </div>
+        <p class="card__note">Står i koden som <code>._scope()</code> og de andre, og bliver vist, også når kortet er foldet sammen.</p>
       </fieldset>
 
       <div class="group">
@@ -276,6 +309,22 @@
   .card__reset:focus-visible {
     outline: 2px solid var(--note);
     outline-offset: 3px;
+  }
+
+  .card__views {
+    padding: 0 20px 14px;
+  }
+
+  .card__note {
+    margin: 0;
+    color: var(--ink-3);
+    font-size: 14px;
+  }
+
+  .card__note code {
+    color: var(--ink-2);
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 13px;
   }
 
   .card__body {
