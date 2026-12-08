@@ -6,9 +6,10 @@
   const { lang } = useLang();
 
   useSeoMeta({ title: 'Rytmeboks', robots: 'noindex, follow' });
+  /* Reactive, because ?lang is only read in the browser: the page is built in Danish */
   useHead({
-    htmlAttrs: { lang: lang.value },
-    link: [{ rel: 'canonical', href: `${siteUrl}${pathIn('/rytmeboks', lang.value)}` }]
+    htmlAttrs: { lang },
+    link: [{ rel: 'canonical', href: computed(() => `${siteUrl}${pathIn('/rytmeboks', lang.value)}`) }]
   });
 
   const root = ref<HTMLElement>();
