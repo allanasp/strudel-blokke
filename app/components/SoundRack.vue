@@ -33,12 +33,34 @@
     timer = setTimeout(() => update(now, drawn.value), 60);
   });
 
+  const toggle = () => (playing.value ? stop() : play(code.value, drawn.value));
+
+  /* Space starts and stops, wherever you are on the page, except while typing */
+  function typing(e: KeyboardEvent) {
+    if (document.querySelector('dialog[open]')) return true;
+    const t = e.target as HTMLElement | null;
+    if (!t) return false;
+    if (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return true;
+    return t instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button'].includes(t.type);
+  }
+  function onSpace(e: KeyboardEvent) {
+    if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey || typing(e)) return;
+    /* Not the page scrolling, nor a focused button or box taking the press as well */
+    e.preventDefault();
+    if (e.type === 'keydown' && !e.repeat) toggle();
+  }
+
+  onMounted(() => {
+    window.addEventListener('keydown', onSpace);
+    window.addEventListener('keyup', onSpace);
+  });
+
   onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onSpace);
+    window.removeEventListener('keyup', onSpace);
     clearTimeout(timer);
     stop();
   });
-
-  const toggle = () => (playing.value ? stop() : play(code.value, drawn.value));
 
   function add() {
     if (oscillators.length >= MAX_OSCILLATORS) return;
@@ -93,12 +115,20 @@
 
     <aside class="rack__out" aria-label="Lyden og koden">
       <div class="rack__transport">
-        <button type="button" class="rack__play" :aria-pressed="playing" @click="toggle">
+        <button
+          type="button"
+          class="rack__play"
+          :aria-pressed="playing"
+          aria-keyshortcuts="Space"
+          :title="playing ? 'Stop (mellemrum)' : 'Spil (mellemrum)'"
+          @click="toggle"
+        >
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path v-if="playing" d="M4 4h8v8H4z" fill="currentColor" />
             <path v-else d="M5 3.2v9.6L12.5 8 5 3.2Z" fill="currentColor" />
           </svg>
           {{ playing ? 'Stop' : 'Spil' }}
+          <kbd class="rack__key">Mellemrum</kbd>
         </button>
         <div class="bpm" role="group" aria-label="Tempo">
           <button type="button" class="bpm__step" aria-label="Langsommere" :disabled="bpm <= MIN_BPM" @click="setBpm(bpm - 1)">−</button>
@@ -209,6 +239,16 @@
     transition: background-color 150ms var(--ease), color 150ms var(--ease);
   }
 
+  .rack__key {
+    padding: 0 5px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1.5;
+    opacity: 0.6;
+  }
+
   .rack__play:hover,
   .rack__play[aria-pressed='true'] {
     background: transparent;
@@ -316,6 +356,11 @@
   @media (max-width: 820px) {
     .rack {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* A phone has no space bar */
+    .rack__key {
+      display: none;
     }
 
     .rack__out {
