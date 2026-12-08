@@ -616,7 +616,7 @@
 
   .modes__group {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 4px;
     margin: 0;
@@ -626,7 +626,7 @@
 
   .modes__group legend {
     float: left;
-    width: 72px;
+    width: 64px;
     font-size: 11px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -634,9 +634,9 @@
 
   .modes__key,
   .modes__tool {
-    min-width: 34px;
+    min-width: 30px;
     min-height: 28px;
-    padding: 0 8px;
+    padding: 0 6px;
     border: 0;
     border-radius: 4px;
     background: #8f8a7c;
