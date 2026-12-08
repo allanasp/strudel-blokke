@@ -47,6 +47,7 @@
     const [f, q] = filterKeys[settings.filter];
     return {
       s: settings.waveform,
+      ...(settings.vowel ? { vowel: settings.vowels[0]! } : {}),
       attack: settings.attack,
       decay: settings.decay,
       sustain: settings.sustain,
@@ -86,6 +87,8 @@
         :grid="settings.grid"
         :sound="sound"
       />
+
+      <VowelLane v-model:on="settings.vowel" :vowels="settings.vowels" :bars="settings.bars" />
 
       <fieldset class="group">
         <legend class="group__title">Bølgeform</legend>

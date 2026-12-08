@@ -5,12 +5,24 @@ export type FilterType = 'lpf' | 'hpf' | 'bpf';
 
 import { MAX_BARS, emptyBar, gridToMini, type BarCount, type StepCount } from './notes';
 
+export const vowelNames = ['a', 'e', 'i', 'o', 'u'] as const;
+export type Vowel = (typeof vowelNames)[number];
+
+/* One vowel for every bar: the same all through is "a", taking turns is "<a e i o>" */
+export function vowelsToMini(vowels: Vowel[], bars: number) {
+  const used = vowels.slice(0, bars);
+  return used.every((v) => v === used[0]) ? used[0]! : `<${used.join(' ')}>`;
+}
+
 export interface OscillatorSettings {
   /* Always 4 bars of 16 steps; the loop plays the first bars × stepCount of them */
   grid: string[][];
   bars: BarCount;
   stepCount: StepCount;
   waveform: Waveform;
+  /* A vowel filter that makes the sound talk; one vowel per bar */
+  vowel: boolean;
+  vowels: Vowel[];
   attack: number;
   decay: number;
   sustain: number;
@@ -35,6 +47,8 @@ export const defaultOscillator: OscillatorSettings = {
   bars: 1,
   stepCount: 8,
   waveform: 'sawtooth',
+  vowel: false,
+  vowels: ['a', 'e', 'i', 'o'],
   attack: 0.01,
   decay: 0.2,
   sustain: 0.4,
@@ -64,7 +78,8 @@ export interface CodeLine {
 /* A fresh copy, so the steps are never shared between two settings */
 export const freshOscillator = (): OscillatorSettings => ({
   ...defaultOscillator,
-  grid: defaultOscillator.grid.map((bar) => [...bar])
+  grid: defaultOscillator.grid.map((bar) => [...bar]),
+  vowels: [...defaultOscillator.vowels]
 });
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits)).toString();
@@ -73,6 +88,7 @@ export function codeLines(s: OscillatorSettings): CodeLine[] {
   return [
     { key: 'grid', method: 'note', arg: JSON.stringify(gridToMini(s.grid, s.bars, s.stepCount)) },
     { key: 'waveform', method: 's', arg: JSON.stringify(s.waveform) },
+    ...(s.vowel ? [{ key: 'vowels' as const, method: 'vowel', arg: JSON.stringify(vowelsToMini(s.vowels, s.bars)) }] : []),
     { key: 'attack', method: 'attack', arg: round(s.attack, 3) },
     { key: 'decay', method: 'decay', arg: round(s.decay, 3) },
     { key: 'sustain', method: 'sustain', arg: round(s.sustain, 2) },

@@ -8,12 +8,14 @@
   const flashes = reactive<Partial<Record<SettingKey, number>>>({});
   let count = 0;
 
+  /* Lines are compared by setting, so a line that comes or goes does not light up the rest */
   watch(
-    () => props.lines.map((l) => `${l.method}(${l.arg})`),
+    () => Object.fromEntries(props.lines.map((l) => [l.key, `${l.method}(${l.arg})`])),
     (now, before) => {
-      now.forEach((text, i) => {
-        if (before && text !== before[i]) flashes[props.lines[i]!.key] = ++count;
-      });
+      if (!before) return;
+      for (const [key, text] of Object.entries(now)) {
+        if (text !== before[key]) flashes[key as SettingKey] = ++count;
+      }
     }
   );
 </script>
