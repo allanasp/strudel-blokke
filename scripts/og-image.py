@@ -20,7 +20,7 @@ def share_image():
     d.text((72, 64), 'STRUDEL-', font=display(150), fill=INK)
     d.text((72, 196), 'BLOKKE', font=display(150), fill=INK)
     d.multiline_text((76, 372), 'Byg lyd med blokke.\nSe Strudel-koden\nskrive sig selv.', font=body(36), fill=INK2, spacing=10)
-    d.text((76, 546), 'strudel-blok.allanasp.dk', font=body(26), fill=INK3)
+    d.text((76, 546), 'strudel.allanasp.dk', font=body(26), fill=INK3)
 
     # The code, as it stands beside the rack, with the line just changed lit up
     x0, y0, x1, y1 = 640, 72, 1128, 470
