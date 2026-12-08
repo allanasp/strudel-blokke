@@ -1,8 +1,22 @@
 <script setup lang="ts">
-  /* The loop's notes: 4, 8 or 16 steps, filled in with the piano below them.
+  /* The loop's notes: 1, 2 or 4 bars of 4, 8 or 16 steps, filled in with the piano below.
      The computer keyboard plays the piano: A S D F … are the white keys, W E T Y U O P
-     the black ones, Z and X change octave. A played note lands on the chosen step. */
-  import { HOLD, REST, headOf, lengthAt, setLength, stepCounts, type StepCount } from '~/utils/oscillator';
+     the black ones, Z and X change octave. A played note lands on the chosen step.
+     Keys pressed together, or with Shift, make a chord on one step. */
+  import {
+    HOLD,
+    REST,
+    barCounts,
+    chordOf,
+    emptyBar,
+    headOf,
+    lengthAt,
+    notesIn,
+    setLength,
+    stepCounts,
+    type BarCount,
+    type StepCount
+  } from '~/utils/notes';
   import {
     MAX_OCTAVE,
     MIN_OCTAVE,
@@ -14,63 +28,102 @@
     prettyNote
   } from '~/utils/piano';
 
-  const props = defineProps<{ steps: string[]; sound: Record<string, string | number> }>();
+  const props = defineProps<{ grid: string[][]; sound: Record<string, string | number> }>();
   const stepCount = defineModel<StepCount>('stepCount', { required: true });
+  const bars = defineModel<BarCount>('bars', { required: true });
 
   const { playing, preview, currentStep } = useStrudel();
 
-  const selected = ref(0);
+  /* The chosen step: which bar, and which step in it */
+  const sel = reactive({ bar: 0, step: 0 });
   const octave = ref(3);
   const pressed = reactive(new Set<number>());
 
-  const visibleSteps = computed(() => props.steps.slice(0, stepCount.value));
-  const selectedHead = computed(() => headOf(props.steps, selected.value));
-  const selectedMidi = computed(() => noteToMidi(props.steps[selectedHead.value] ?? ''));
-  const selectedLength = computed(() => lengthAt(props.steps, selectedHead.value, stepCount.value));
+  const selBar = computed(() => props.grid[sel.bar]!);
+  const selHead = computed(() => headOf(selBar.value, sel.step));
+  const selNotes = computed(() => notesIn(selBar.value[selHead.value] ?? REST));
+  const selMidis = computed(() => new Set(selNotes.value.map((n) => noteToMidi(n))));
+  const selLength = computed(() => lengthAt(selBar.value, selHead.value, stepCount.value));
   const lengths = [1, 2, 3, 4] as const;
 
-  /* How a step reads: a note, a rest, or a held note carried on from the left */
-  const stepText = (step: string) => (step === REST ? '–' : step === HOLD ? '' : prettyNote(step));
-  const stepLabel = (step: string, i: number) =>
-    `Trin ${i + 1}: ${step === REST ? 'pause' : step === HOLD ? 'holder tonen før' : prettyNote(step)}`;
-  const isLong = (i: number) => props.steps[i] !== HOLD && i + 1 < stepCount.value && props.steps[i + 1] === HOLD;
+  /* How a step reads: notes stacked low to high, a rest, or a held note carried on */
+  const stepNotes = (step: string) => notesIn(step).map(prettyNote).reverse();
+  const stepLabel = (step: string, bar: number, i: number) =>
+    `Takt ${bar + 1}, trin ${i + 1}: ${
+      step === REST ? 'pause' : step === HOLD ? 'holder tonen før' : notesIn(step).map(prettyNote).join(' ')
+    }`;
+  const isLong = (bar: string[], i: number) => bar[i] !== HOLD && i + 1 < stepCount.value && bar[i + 1] === HOLD;
 
   /* A smaller loop must not leave the chosen step outside it */
-  watch(stepCount, (n) => {
-    if (selected.value >= n) selected.value = 0;
+  watch([stepCount, bars], () => {
+    if (sel.step >= stepCount.value) sel.step = 0;
+    if (sel.bar >= bars.value) sel.bar = 0;
+  });
+
+  /* New bars start as copies of the ones before, so the loop goes on as it was */
+  watch(bars, (now, before) => {
+    for (let b = before; b < now; b++) {
+      if (props.grid[b]!.every((s) => s === REST)) props.grid[b] = [...props.grid[b % before]!];
+    }
   });
 
   const midiFor = (offset: number) => (octave.value + 1) * 12 + offset;
 
-  function playKey(offset: number) {
+  /* Move on through the steps, and on into the next bar */
+  function advance(by: number) {
+    const total = bars.value * stepCount.value;
+    const flat = (sel.bar * stepCount.value + sel.step + by + total) % total;
+    sel.bar = Math.floor(flat / stepCount.value);
+    sel.step = flat % stepCount.value;
+  }
+
+  /* The step a chord is being played into, while its keys are held down */
+  let chordTarget: { bar: number; step: number } | null = null;
+  const held = new Set<string>();
+
+  function playKey(offset: number, addToChord: boolean) {
     const midi = midiFor(offset);
-    const i = selected.value;
-    props.steps[i] = midiToNote(midi);
-    /* Jump past the steps this note holds, to the next free step */
-    selected.value = (i + lengthAt(props.steps, i, stepCount.value)) % stepCount.value;
+    const note = midiToNote(midi);
     preview(midi, props.sound);
     pressed.add(offset);
     setTimeout(() => pressed.delete(offset), 160);
+
+    if (chordTarget || addToChord) {
+      const at = chordTarget ?? { bar: sel.bar, step: selHead.value };
+      const bar = props.grid[at.bar]!;
+      const notes = notesIn(bar[at.step]!);
+      /* Shift on a note that is already there takes it out again */
+      const next = addToChord && !chordTarget && notes.includes(note) ? notes.filter((n) => n !== note) : [...notes, note];
+      bar[at.step] = chordOf(next);
+      return;
+    }
+
+    const bar = props.grid[sel.bar]!;
+    bar[sel.step] = note;
+    chordTarget = { bar: sel.bar, step: sel.step };
+    /* Jump past the steps this note holds, to the next free step */
+    advance(lengthAt(bar, sel.step, stepCount.value));
   }
 
   function rest() {
-    const i = selected.value;
-    if (props.steps[i] !== HOLD) setLength(props.steps, i, 1, stepCount.value);
-    props.steps[i] = REST;
-    selected.value = (i + 1) % stepCount.value;
+    const bar = selBar.value;
+    if (bar[sel.step] !== HOLD) setLength(bar, sel.step, 1, stepCount.value);
+    bar[sel.step] = REST;
+    advance(1);
   }
 
   /* The note on the chosen step lasts this many steps: c3@3 in the code */
   function lengthen(length: number) {
-    selected.value = setLength(props.steps, selected.value, length, stepCount.value);
+    sel.step = setLength(selBar.value, sel.step, length, stepCount.value);
+  }
+
+  function clearBar() {
+    props.grid[sel.bar] = emptyBar();
+    sel.step = 0;
   }
 
   const shiftOctave = (by: number) => {
     octave.value = Math.min(MAX_OCTAVE, Math.max(MIN_OCTAVE, octave.value + by));
-  };
-
-  const move = (by: number) => {
-    selected.value = (selected.value + by + stepCount.value) % stepCount.value;
   };
 
   /* Typing in a text field, or using a slider's arrows, must not play the piano */
@@ -86,12 +139,16 @@
     return false;
   }
 
-  function onKey(e: KeyboardEvent) {
+  function onKeyDown(e: KeyboardEvent) {
     if (ignore(e)) return;
     const key = PIANO_KEYS.find((k) => k.code === e.code);
     if (key) {
       e.preventDefault();
-      if (!e.repeat) playKey(key.offset);
+      if (e.repeat) return;
+      /* A second key while the first is still down goes into the same step, as a chord */
+      if (held.size === 0) chordTarget = null;
+      held.add(e.code);
+      playKey(key.offset, e.shiftKey);
     } else if (e.code === OCTAVE_DOWN) {
       shiftOctave(-1);
     } else if (e.code === OCTAVE_UP) {
@@ -102,29 +159,42 @@
     } else if (/^Digit[1-4]$/.test(e.code)) {
       e.preventDefault();
       lengthen(Number(e.code.slice(5)));
-    } else if (e.code === 'ArrowLeft') {
+    } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       e.preventDefault();
-      move(-1);
-    } else if (e.code === 'ArrowRight') {
+      advance(e.code === 'ArrowLeft' ? -1 : 1);
+    } else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
       e.preventDefault();
-      move(1);
+      advance((e.code === 'ArrowUp' ? -1 : 1) * stepCount.value);
     }
   }
 
+  function onKeyUp(e: KeyboardEvent) {
+    held.delete(e.code);
+    if (held.size === 0) chordTarget = null;
+  }
+
+  function onPointer(offset: number, e: PointerEvent) {
+    chordTarget = null;
+    playKey(offset, e.shiftKey);
+  }
+
   /* The step that sounds right now, followed while the loop plays */
-  const now = ref(-1);
+  const now = reactive({ bar: -1, step: -1 });
   let frame = 0;
   function follow() {
-    now.value = currentStep(stepCount.value);
+    Object.assign(now, currentStep(stepCount.value, bars.value));
     frame = requestAnimationFrame(follow);
   }
 
   onMounted(() => {
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', () => held.clear());
     frame = requestAnimationFrame(follow);
   });
   onBeforeUnmount(() => {
-    window.removeEventListener('keydown', onKey);
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
     cancelAnimationFrame(frame);
   });
 
@@ -140,54 +210,77 @@
   <div class="seq">
     <div class="seq__head">
       <span class="seq__title" id="steps-title">Toner</span>
-      <div class="seq__counts" role="radiogroup" aria-label="Trin i loopet">
-        <button
-          v-for="n in stepCounts"
-          :key="n"
-          type="button"
-          role="radio"
-          :aria-checked="stepCount === n"
-          class="seq__count"
-          @click="stepCount = n"
-        >
-          {{ n }}
-        </button>
-        <span class="seq__count-label">trin</span>
+      <div class="seq__counts">
+        <div class="seq__group" role="radiogroup" aria-label="Takter i loopet">
+          <button
+            v-for="n in barCounts"
+            :key="n"
+            type="button"
+            role="radio"
+            :aria-checked="bars === n"
+            class="seq__count"
+            @click="bars = n"
+          >
+            {{ n }}
+          </button>
+          <span class="seq__count-label">takter</span>
+        </div>
+        <div class="seq__group" role="radiogroup" aria-label="Trin i hver takt">
+          <button
+            v-for="n in stepCounts"
+            :key="n"
+            type="button"
+            role="radio"
+            :aria-checked="stepCount === n"
+            class="seq__count"
+            @click="stepCount = n"
+          >
+            {{ n }}
+          </button>
+          <span class="seq__count-label">trin</span>
+        </div>
       </div>
     </div>
 
-    <ol :class="['steps', `steps--${stepCount}`]" aria-labelledby="steps-title">
-      <li v-for="(step, i) in visibleSteps" :key="i">
-        <button
-          type="button"
-          :class="[
-            'step',
-            {
-              'step--selected': i === selected,
-              'step--now': playing && i === now,
-              'step--rest': step === REST,
-              'step--hold': step === HOLD,
-              'step--long': isLong(i),
-              'step--beat': i % 4 === 0
-            }
-          ]"
-          :aria-label="stepLabel(step, i)"
-          :aria-current="i === selected ? 'step' : undefined"
-          @click="selected = i"
-        >
-          {{ stepText(step) }}
-        </button>
-      </li>
-    </ol>
+    <div class="bars" aria-labelledby="steps-title">
+      <div v-for="(bar, b) in props.grid.slice(0, bars)" :key="b" class="bar">
+        <span v-if="bars > 1" :class="['bar__num', { 'bar__num--now': playing && now.bar === b }]">{{ b + 1 }}</span>
+        <ol :class="['steps', `steps--${stepCount}`]" :aria-label="`Takt ${b + 1}`">
+          <li v-for="(step, i) in bar.slice(0, stepCount)" :key="i">
+            <button
+              type="button"
+              :class="[
+                'step',
+                {
+                  'step--selected': b === sel.bar && i === sel.step,
+                  'step--now': playing && b === now.bar && i === now.step,
+                  'step--rest': step === REST,
+                  'step--hold': step === HOLD,
+                  'step--long': isLong(bar, i),
+                  'step--chord': notesIn(step).length > 1,
+                  'step--beat': i % 4 === 0
+                }
+              ]"
+              :aria-label="stepLabel(step, b, i)"
+              :aria-current="b === sel.bar && i === sel.step ? 'step' : undefined"
+              @click="Object.assign(sel, { bar: b, step: i })"
+            >
+              <template v-if="step === REST">–</template>
+              <span v-for="n in stepNotes(step)" v-else :key="n" class="step__note">{{ n }}</span>
+            </button>
+          </li>
+        </ol>
+      </div>
+    </div>
 
     <div class="piano" aria-label="Klaviatur" role="group">
       <button
         v-for="k in whiteKeys"
         :key="k.code"
         type="button"
-        :class="['key', 'key--white', { 'key--down': pressed.has(k.offset), 'key--on': selectedMidi === midiFor(k.offset) }]"
+        :class="['key', 'key--white', { 'key--down': pressed.has(k.offset), 'key--on': selMidis.has(midiFor(k.offset)) }]"
         :aria-label="`${prettyNote(midiToNote(midiFor(k.offset)))}, tasten ${k.label}`"
-        @pointerdown.prevent="playKey(k.offset)"
+        @pointerdown.prevent="onPointer(k.offset, $event)"
       >
         <span v-if="k.offset % 12 === 0" class="key__note">{{ prettyNote(midiToNote(midiFor(k.offset))) }}</span>
         <span class="key__letter">{{ k.label }}</span>
@@ -196,10 +289,10 @@
         v-for="k in blackKeys"
         :key="k.code"
         type="button"
-        :class="['key', 'key--black', { 'key--down': pressed.has(k.offset), 'key--on': selectedMidi === midiFor(k.offset) }]"
+        :class="['key', 'key--black', { 'key--down': pressed.has(k.offset), 'key--on': selMidis.has(midiFor(k.offset)) }]"
         :style="{ left: `${k.left * 100}%` }"
         :aria-label="`${prettyNote(midiToNote(midiFor(k.offset)))}, tasten ${k.label}`"
-        @pointerdown.prevent="playKey(k.offset)"
+        @pointerdown.prevent="onPointer(k.offset, $event)"
       >
         <span class="key__letter">{{ k.label }}</span>
       </button>
@@ -223,20 +316,24 @@
           type="button"
           role="radio"
           class="tool"
-          :aria-checked="selectedLength === n"
-          :disabled="selectedHead + n > stepCount"
+          :aria-checked="selLength === n"
+          :disabled="selHead + n > stepCount"
           @click="lengthen(n)"
         >
           <kbd>{{ n }}</kbd>
         </button>
       </div>
-      <button type="button" class="tool" @click="rest">Pause <kbd>⌫</kbd></button>
+      <div class="seq__group">
+        <button type="button" class="tool" @click="rest">Pause <kbd>⌫</kbd></button>
+        <button type="button" class="tool" @click="clearBar">Ryd takt</button>
+      </div>
     </div>
 
     <p class="seq__hint">
-      Vælg et trin, og spil en tone. Tasterne <kbd>A</kbd>–<kbd>Æ</kbd> er de hvide tangenter,
+      Vælg et trin, og spil en tone. <kbd>A</kbd>–<kbd>Æ</kbd> er de hvide tangenter,
       <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd> de sorte.
-      <kbd>1</kbd>–<kbd>4</kbd> holder tonen over flere trin. <kbd>←</kbd> <kbd>→</kbd> flytter trinnet.
+      Tryk flere taster på én gang, eller hold <kbd>Shift</kbd>, for at lave en akkord.
+      <kbd>1</kbd>–<kbd>4</kbd> holder tonen over flere trin. Pilene flytter trinnet og takten.
     </p>
   </div>
 </template>
@@ -264,8 +361,43 @@
 
   .seq__counts {
     display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+  }
+
+  .seq__group {
+    display: inline-flex;
     align-items: center;
     gap: 6px;
+  }
+
+  .bars {
+    display: grid;
+    gap: 10px;
+  }
+
+  .bar {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .bar .steps {
+    flex: 1;
+  }
+
+  .bar__num {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    color: var(--ink-3);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bar__num--now {
+    color: var(--note);
   }
 
   .seq__count-label {
@@ -369,6 +501,22 @@
   /* Every fourth step starts a beat, so the loop is easy to count */
   .step--beat {
     border-color: rgb(242 237 224 / 0.32);
+  }
+
+  .step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.15;
+  }
+
+  .step--chord {
+    font-size: 11px;
+  }
+
+  .step__note {
+    display: block;
   }
 
   .step--rest {

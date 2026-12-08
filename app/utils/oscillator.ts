@@ -3,55 +3,12 @@
 export type Waveform = 'sine' | 'triangle' | 'sawtooth' | 'square';
 export type FilterType = 'lpf' | 'hpf' | 'bpf';
 
-export const stepCounts = [4, 8, 16] as const;
-export type StepCount = (typeof stepCounts)[number];
-
-/* A rest in the loop */
-export const REST = '~';
-/* A step that holds on the note before it (it is written as @, like note("c@3 eb")) */
-export const HOLD = '_';
-
-/* The notes as mini-notation: a note held over 3 steps becomes c3@3 */
-export function stepsToMini(steps: string[]): string {
-  const parts: { value: string; length: number }[] = [];
-  for (const step of steps) {
-    const last = parts.at(-1);
-    if (step === HOLD && last) last.length++;
-    else parts.push({ value: step === HOLD ? REST : step, length: 1 });
-  }
-  return parts.map((p) => (p.length > 1 ? `${p.value}@${p.length}` : p.value)).join(' ');
-}
-
-/* The first step of the note a step belongs to */
-export function headOf(steps: string[], i: number) {
-  while (i > 0 && steps[i] === HOLD) i--;
-  return i;
-}
-
-/* How many steps the note starting at head lasts, within the loop */
-export function lengthAt(steps: string[], head: number, count: number) {
-  let n = 1;
-  while (head + n < count && steps[head + n] === HOLD) n++;
-  return n;
-}
-
-/* Make the note on this step last length steps; what it no longer covers becomes rests */
-export function setLength(steps: string[], i: number, length: number, count: number) {
-  const head = headOf(steps, i);
-  const old = lengthAt(steps, head, count);
-  for (let k = 1; k < Math.max(old, length); k++) {
-    const j = head + k;
-    if (j >= count) break;
-    steps[j] = k < length ? HOLD : REST;
-  }
-  /* A note it now covers may have held on further; those steps become rests */
-  for (let j = head + length; j < count && steps[j] === HOLD; j++) steps[j] = REST;
-  return head;
-}
+import { MAX_BARS, emptyBar, gridToMini, type BarCount, type StepCount } from './notes';
 
 export interface OscillatorSettings {
-  /* Always 16 steps; the loop plays the first stepCount of them */
-  steps: string[];
+  /* Always 4 bars of 16 steps; the loop plays the first bars × stepCount of them */
+  grid: string[][];
+  bars: BarCount;
   stepCount: StepCount;
   waveform: Waveform;
   attack: number;
@@ -71,7 +28,11 @@ export interface OscillatorSettings {
 }
 
 export const defaultOscillator: OscillatorSettings = {
-  steps: ['c3', '_', 'd#3', 'g3', 'a#2', '_', '_', '~', 'c3', 'd#3', 'g3', 'c4', 'a#3', 'g3', 'd#3', 'a#2'],
+  grid: [
+    ['c3', '_', 'd#3', 'g3', 'a#2', '_', '_', '~', 'c3', 'd#3', 'g3', 'c4', 'a#3', 'g3', 'd#3', 'a#2'],
+    ...Array.from({ length: MAX_BARS - 1 }, emptyBar)
+  ],
+  bars: 1,
   stepCount: 8,
   waveform: 'sawtooth',
   attack: 0.01,
@@ -103,14 +64,14 @@ export interface CodeLine {
 /* A fresh copy, so the steps are never shared between two settings */
 export const freshOscillator = (): OscillatorSettings => ({
   ...defaultOscillator,
-  steps: [...defaultOscillator.steps]
+  grid: defaultOscillator.grid.map((bar) => [...bar])
 });
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits)).toString();
 
 export function codeLines(s: OscillatorSettings): CodeLine[] {
   return [
-    { key: 'steps', method: 'note', arg: JSON.stringify(stepsToMini(s.steps.slice(0, s.stepCount))) },
+    { key: 'grid', method: 'note', arg: JSON.stringify(gridToMini(s.grid, s.bars, s.stepCount)) },
     { key: 'waveform', method: 's', arg: JSON.stringify(s.waveform) },
     { key: 'attack', method: 'attack', arg: round(s.attack, 3) },
     { key: 'decay', method: 'decay', arg: round(s.decay, 3) },
@@ -149,7 +110,7 @@ export function toRunCode(s: OscillatorSettings): string {
   if (s.pianoroll) {
     extra.push(
       /* The pianoroll only draws notes that carry its id as a tag */
-      `.tag(${PIANOROLL_ID}).pianoroll({ id: ${PIANOROLL_ID}, ctx: window.__blokke.pianoroll, cycles: 2, playhead: 0.5, active: '${note}', inactive: '${ink3}', playheadColor: '${ink}', fill: 1, fillActive: 1 })`
+      `.tag(${PIANOROLL_ID}).pianoroll({ id: ${PIANOROLL_ID}, ctx: window.__blokke.pianoroll, cycles: ${Math.max(2, s.bars)}, playhead: 0.5, active: '${note}', inactive: '${ink3}', playheadColor: '${ink}', fill: 1, fillActive: 1 })`
     );
   }
   return [base, ...extra.map((e) => `  ${e}`)].join('\n');

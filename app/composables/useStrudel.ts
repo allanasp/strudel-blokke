@@ -89,12 +89,13 @@ export function useStrudel() {
     }
   }
 
-  /* Which step of a loop with this many steps is sounding now; -1 when stopped */
-  function currentStep(count: number) {
-    if (!playing.value || !strudel) return -1;
+  /* Which bar and step are sounding now; -1 when stopped. One bar is one cycle. */
+  function currentStep(count: number, bars: number) {
+    const none = { bar: -1, step: -1 };
+    if (!playing.value || !strudel) return none;
     const t = (strudel as unknown as { getTime?: () => number }).getTime?.();
-    if (typeof t !== 'number' || t < 0) return -1;
-    return Math.floor((t % 1) * count) % count;
+    if (typeof t !== 'number' || t < 0) return none;
+    return { bar: Math.floor(t) % bars, step: Math.floor((t % 1) * count) % count };
   }
 
   return { playing: readonly(playing), error: readonly(error), play, stop, update, drawScope, preview, currentStep };

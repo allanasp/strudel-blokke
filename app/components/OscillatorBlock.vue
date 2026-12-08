@@ -80,7 +80,12 @@
         </button>
       </header>
 
-      <PianoSequencer v-model:step-count="settings.stepCount" :steps="settings.steps" :sound="sound" />
+      <PianoSequencer
+        v-model:step-count="settings.stepCount"
+        v-model:bars="settings.bars"
+        :grid="settings.grid"
+        :sound="sound"
+      />
 
       <fieldset class="group">
         <legend class="group__title">Bølgeform</legend>
