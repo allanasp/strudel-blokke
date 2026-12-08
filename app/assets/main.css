@@ -1,0 +1,50 @@
+/* Night, paper-white ink and one blue, like the record label on allanasp.dk */
+:root {
+  --bg: #0a0a09;
+  --ink: #f2ede0;
+  --ink-2: #c9c3b4;
+  --ink-3: #9a9486;
+  --note: #6b99ff;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --font-body: 'Alata', system-ui, sans-serif;
+  --font-display: 'Staatliches', sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 400;
+}
+
+a {
+  color: inherit;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--note);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--note);
+  color: var(--bg);
+}

@@ -1,0 +1,21 @@
+{
+  "name": "strudel-blokke",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@fontsource/alata": "^5.3.1",
+    "@fontsource/staatliches": "^5.3.1",
+    "@strudel/web": "^1.4.0",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.30",
+    "vue-router": "^5.6.1"
+  }
+}
