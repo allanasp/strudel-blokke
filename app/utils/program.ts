@@ -1,5 +1,6 @@
 /* The whole program: every oscillator, and the views of the sound.
 
+   The tempo comes first, setcpm(bpm/4): one cycle is one bar of four beats.
    On screen each oscillator is its own pattern, $: note(…)…, the way the Strudel workshop
    plays several things at once; a muted one is _$:. What runs is the same patterns in a
    stack(), with the views drawn on the page's own canvases. */
@@ -13,15 +14,25 @@ export type Views = Record<ViewKey, boolean>;
 export const ANALYSER_ID = 1;
 export const PIANOROLL_ID = 3;
 
+export const MIN_BPM = 40;
+export const MAX_BPM = 240;
+
+/* The tempo line, as the Strudel workshop writes it: four beats to a cycle */
+const tempo = (bpm: number) => `setcpm(${bpm}/4)`;
+
 const ink = '#f2ede0';
 const ink3 = '#9a9486';
 const note = '#6b99ff';
 
 /* The code on screen, line by line */
-export function programLines(oscillators: OscillatorSettings[], views: Views): CodeLine[] {
+export function programLines(oscillators: OscillatorSettings[], views: Views, bpm: number): CodeLine[] {
   /* One oscillator that plays is plain note(…); several, or a muted one, get $: and _$: */
   const labelled = oscillators.length > 1 || oscillators.some((o) => o.muted);
-  return oscillators.flatMap((o, i) => {
+  const head: CodeLine[] = [
+    { key: 'tempo', lead: '', method: 'setcpm', arg: `${bpm}/4` },
+    { key: 'tempo:gap', lead: '', method: '', arg: '' }
+  ];
+  return head.concat(oscillators.flatMap((o, i) => {
     const lines: CodeLine[] = calls(o).map((c, j) => ({
       key: `${o.id}:${c.key}`,
       lead: j === 0 ? (labelled ? (o.muted ? '_$: ' : '$: ') : '') : '  .',
@@ -34,13 +45,13 @@ export function programLines(oscillators: OscillatorSettings[], views: Views): C
     }
     if (i < oscillators.length - 1) lines.push({ key: `${o.id}:gap`, lead: '', method: '', arg: '' });
     return lines;
-  });
+  }));
 }
 
 /* What actually runs */
-export function programCode(oscillators: OscillatorSettings[], views: Views): string {
+export function programCode(oscillators: OscillatorSettings[], views: Views, bpm: number): string {
   const playing = oscillators.filter((o) => !o.muted);
-  if (playing.length === 0) return 'silence';
+  if (playing.length === 0) return `${tempo(bpm)}\nsilence`;
   const indent = (text: string) => text.replace(/^/gm, '  ');
   const body = playing.length === 1 ? chain(playing[0]!) : `stack(\n${playing.map((o) => indent(chain(o))).join(',\n')}\n)`;
 
@@ -57,5 +68,5 @@ export function programCode(oscillators: OscillatorSettings[], views: Views): st
       `.tag(${PIANOROLL_ID}).pianoroll({ id: ${PIANOROLL_ID}, ctx: window.__blokke.pianoroll, cycles: ${Math.max(2, bars)}, playhead: 0.5, active: '${note}', inactive: '${ink3}', playheadColor: '${ink}', fill: 1, fillActive: 1 })`
     );
   }
-  return [body, ...extra.map((e) => `  ${e}`)].join('\n');
+  return [tempo(bpm), body, ...extra.map((e) => `  ${e}`)].join('\n');
 }

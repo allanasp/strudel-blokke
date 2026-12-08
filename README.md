@@ -14,6 +14,8 @@ Hver oscillator har:
 - **Gain** (`.gain(0.7)`)
 - **Visning**: Strudels egen scope, spektrum og pianoroll (`._scope()`, `._spectrum()`, `._pianoroll()`)
 
+**Tempo** sættes i BPM for det hele, 40–240. En takt er fire slag, så koden starter med `setcpm(120/4)`, som i Strudels workshop.
+
 Koden på skærmen er præcis den, der spiller. Kopier den til strudel.cc, så lyder den ens.
 
 Bygget med Nuxt 4 og [`@strudel/web`](https://www.npmjs.com/package/@strudel/web). Siden genereres statisk.

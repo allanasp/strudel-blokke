@@ -2,7 +2,7 @@
   /* The rack: the oscillators, each a card that folds out, and beside them what they make
      together: play and stop, Strudel's views of the sound, and the code that plays. */
   import { newOscillator, type OscillatorSettings } from '~/utils/oscillator';
-  import { programCode, programLines, viewKeys, type Views } from '~/utils/program';
+  import { MAX_BPM, MIN_BPM, programCode, programLines, viewKeys, type Views } from '~/utils/program';
 
   const MAX_OSCILLATORS = 4;
 
@@ -14,8 +14,14 @@
 
   const views = reactive<Views>({ scope: true, spectrum: false, pianoroll: true });
 
-  const lines = computed(() => programLines(oscillators, views));
-  const code = computed(() => programCode(oscillators, views));
+  /* The tempo of the whole rack, in beats per minute; a bar is four beats */
+  const bpm = ref(120);
+  const setBpm = (value: number) => {
+    if (Number.isFinite(value)) bpm.value = Math.round(Math.min(MAX_BPM, Math.max(MIN_BPM, value)));
+  };
+
+  const lines = computed(() => programLines(oscillators, views, bpm.value));
+  const code = computed(() => programCode(oscillators, views, bpm.value));
   const drawn = computed(() => ({ spectrum: views.spectrum, pianoroll: views.pianoroll }));
 
   const { playing, error, play, stop, update } = useStrudel();
@@ -99,6 +105,23 @@
           </svg>
           {{ playing ? 'Stop' : 'Spil' }}
         </button>
+        <div class="bpm" role="group" aria-label="Tempo">
+          <button type="button" class="bpm__step" aria-label="Langsommere" :disabled="bpm <= MIN_BPM" @click="setBpm(bpm - 1)">−</button>
+          <label class="bpm__field">
+            <input
+              class="bpm__input"
+              type="number"
+              inputmode="numeric"
+              :min="MIN_BPM"
+              :max="MAX_BPM"
+              :value="bpm"
+              aria-label="Tempo i BPM"
+              @change="setBpm(($event.target as HTMLInputElement).valueAsNumber); ($event.target as HTMLInputElement).value = String(bpm)"
+            />
+            <span class="bpm__unit">BPM</span>
+          </label>
+          <button type="button" class="bpm__step" aria-label="Hurtigere" :disabled="bpm >= MAX_BPM" @click="setBpm(bpm + 1)">+</button>
+        </div>
         <div class="seg rack__views" role="group" aria-label="Visning">
           <label v-for="v in viewOptions" :key="v.value" class="seg__item">
             <input v-model="views[v.value]" class="seg__radio" type="checkbox" />
@@ -206,6 +229,75 @@
 
   .rack__play:focus-visible,
   .rack__add:focus-visible {
+    outline: 2px solid var(--note);
+    outline-offset: 3px;
+  }
+
+  .bpm {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: auto;
+  }
+
+  .bpm__field {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 0 6px;
+  }
+
+  .bpm__input {
+    width: 3.2ch;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid rgb(242 237 224 / 0.3);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  .bpm__input::-webkit-inner-spin-button,
+  .bpm__input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .bpm__unit {
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+
+  .bpm__step {
+    width: 34px;
+    height: 34px;
+    border: 1px solid rgb(242 237 224 / 0.16);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .bpm__step:hover:not(:disabled) {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .bpm__step:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .bpm__input:focus-visible,
+  .bpm__step:focus-visible {
     outline: 2px solid var(--note);
     outline-offset: 3px;
   }
