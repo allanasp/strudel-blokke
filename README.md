@@ -5,6 +5,7 @@ Byg lyd med blokke, og se [Strudel](https://strudel.cc)-koden skrive sig selv im
 Første blok er en **oscillator** med:
 
 - **Toner**: 1, 2 eller 4 takter á 4, 8 eller 16 trin, som du spiller ind på et klaviatur. Flere takter skrives `<[…] […]>`, akkorder `[c3,g3,e4]`, en tone holdt over tre trin `c3@3`, og en takt der gentager sig `[c2 c3]*4`. Tasterne `A`–`Æ` er de hvide tangenter, `W E T Y U O P` de sorte, `Z` og `X` skifter oktav. Tryk flere taster på én gang, eller hold `Shift`, for en akkord. `1`–`4` sætter længden, `Backspace` giver pause, og pilene flytter trin og takt.
+- **Vokal**: en vokal pr. takt, a, e, i, o eller u (`.vowel("<a e i o>")`)
 - **Bølgeform**: sinus, trekant, savtak eller firkant (`.s("sawtooth")`)
 - **Envelope**: attack, decay, sustain og release (`.attack(0.01)` …)
 - **Filter**: lavpas, højpas eller båndpas med frekvens og resonans (`.lpf(1200).lpq(6)`)
