@@ -7,31 +7,32 @@ type StrudelModule = typeof import('@strudel/web');
 const playing = ref(false);
 const error = ref('');
 let strudel: StrudelModule | null = null;
-let ready: Promise<unknown> | null = null;
+/* Set up once, even when play and a drum pad both ask for it at the same moment;
+   a second setup would close the first one's audio */
+let ready: Promise<StrudelModule> | null = null;
 /* The drawing loops the running code started */
 let drawing: number[] = [];
 
-async function load() {
-  if (!strudel) {
+function load(): Promise<StrudelModule> {
+  if (!ready) {
     /* Made inside the click, so the browser lets it play */
     const context = new AudioContext();
-    strudel = await import('@strudel/web');
-    /* Strudel 1.4.0 closes the context it finds when it sets one up,
-       even when that is the same context, so it gets a fresh one here */
-    ready = strudel
-      .initStrudel({
+    ready = import('@strudel/web').then(async (s) => {
+      /* Strudel 1.4.0 closes the context it finds when it sets one up,
+         even when that is the same context, so it gets a fresh one here */
+      await s.initStrudel({
         audioContext: context,
         /* The drum machines, as strudel.cc has them; without them the synths still play */
-        prebake: () => strudel!.samples(DRUM_SAMPLES).catch(() => undefined)
-      })
-      .then(async () => {
-        await context.resume();
-        /* Its own start-up waits for the next click, so start the effects now */
-        await strudel!.initAudio();
+        prebake: () => s.samples(DRUM_SAMPLES).catch(() => undefined)
       });
+      await context.resume();
+      /* Its own start-up waits for the next click, so start the effects now */
+      await s.initAudio();
+      strudel = s;
+      return s;
+    });
   }
-  await ready;
-  return strudel;
+  return ready;
 }
 
 /* A drawing loop runs until another loop takes its id, so an empty one ends it */
