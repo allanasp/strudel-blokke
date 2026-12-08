@@ -10,8 +10,16 @@ let ready: Promise<unknown> | null = null;
 
 async function load() {
   if (!strudel) {
+    /* Made inside the click, so the browser lets it play */
+    const context = new AudioContext();
     strudel = await import('@strudel/web');
-    ready = strudel.initStrudel();
+    /* Strudel 1.4.0 closes the context it finds when it sets one up,
+       even when that is the same context, so it gets a fresh one here */
+    ready = strudel.initStrudel({ audioContext: context }).then(async () => {
+      await context.resume();
+      /* Its own start-up waits for the next click, so start the effects now */
+      await strudel!.initAudio();
+    });
   }
   await ready;
   return strudel;
