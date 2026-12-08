@@ -8,7 +8,7 @@
       </p>
     </header>
 
-    <OscillatorBlock />
+    <SoundRack />
 
     <footer class="foot">
       <a href="https://github.com/allanasp/strudel-blokke" target="_blank" rel="noopener">Kildekoden på GitHub</a>

@@ -1,11 +1,11 @@
 <script setup lang="ts">
   /* The Strudel code, always in view. A line lights up in blue when its setting changes. */
-  import type { CodeLine, SettingKey } from '~/utils/oscillator';
+  import type { CodeLine } from '~/utils/oscillator';
 
   const props = defineProps<{ lines: CodeLine[] }>();
 
   /* A counter per line; a new number restarts the light-up animation */
-  const flashes = reactive<Partial<Record<SettingKey, number>>>({});
+  const flashes = reactive<Record<string, number>>({});
   let count = 0;
 
   /* Lines are compared by setting, so a line that comes or goes does not light up the rest */
@@ -14,7 +14,7 @@
     (now, before) => {
       if (!before) return;
       for (const [key, text] of Object.entries(now)) {
-        if (text !== before[key]) flashes[key as SettingKey] = ++count;
+        if (text !== before[key]) flashes[key] = ++count;
       }
     }
   );
@@ -24,10 +24,10 @@
   <figure class="code">
     <figcaption class="code__label">Strudel</figcaption>
     <pre class="code__pre" aria-live="polite"><code><span
-      v-for="(line, i) in props.lines"
+      v-for="line in props.lines"
       :key="`${line.key}-${flashes[line.key] ?? 0}`"
-      :class="['code__line', { 'code__line--changed': flashes[line.key] }]"
-    ><template v-if="i === 0"><span class="code__method">{{ line.method }}</span>(<span class="code__arg">{{ line.arg }}</span>)</template><template v-else>  .<span class="code__method">{{ line.method }}</span>(<span class="code__arg">{{ line.arg }}</span>)</template></span></code></pre>
+      :class="['code__line', { 'code__line--changed': flashes[line.key], 'code__line--gap': !line.method }]"
+    ><template v-if="line.method">{{ line.lead }}<span class="code__method">{{ line.method }}</span>(<span class="code__arg">{{ line.arg }}</span>)</template></span></code></pre>
   </figure>
 </template>
 
@@ -55,13 +55,18 @@
     font-family: ui-monospace, 'SF Mono', Menlo, monospace;
     font-size: 15px;
     line-height: 1.75;
-    overflow-x: auto;
+    overflow: auto;
   }
 
   .code__line {
     display: block;
     padding: 0 20px;
     color: var(--ink-3);
+  }
+
+  /* An empty line between two patterns */
+  .code__line--gap {
+    min-height: 1.75em;
   }
 
   .code__method {

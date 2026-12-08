@@ -9,6 +9,7 @@
   const { playing, currentStep } = useStrudel();
 
   const dialog = ref<HTMLDialogElement>();
+  const uid = useId();
   const open = () => dialog.value?.showModal();
   const close = () => dialog.value?.close();
 
@@ -37,10 +38,10 @@
       <span class="chip__value">{{ summary }}</span>
     </button>
 
-    <dialog ref="dialog" class="box" aria-labelledby="vowel-title" @click="onDialogClick">
+    <dialog ref="dialog" class="box" :aria-labelledby="`${uid}-title`" @click="onDialogClick">
       <div class="box__inner">
         <header class="box__head">
-          <h3 id="vowel-title" class="box__title">Vokal</h3>
+          <h3 :id="`${uid}-title`" class="box__title">Vokal</h3>
           <label class="lane__toggle">
             <input v-model="on" type="checkbox" class="lane__check" />
             <span class="lane__switch">{{ on ? 'Til' : 'Fra' }}</span>

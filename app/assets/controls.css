@@ -1,0 +1,75 @@
+/* Shared by the blocks: groups of controls and the row of choices (segments) */
+.group {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.group__title {
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.seg__radio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.seg__face {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgb(242 237 224 / 0.16);
+  border-radius: 8px;
+  background: rgb(242 237 224 / 0.04);
+  color: var(--ink-2);
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease), border-color 120ms var(--ease), color 120ms var(--ease);
+}
+
+.seg__hint {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.seg__radio:checked + .seg__face .seg__hint {
+  color: var(--bg);
+  opacity: 0.6;
+}
+
+.seg__face:hover {
+  color: var(--ink);
+}
+
+.seg__radio:checked + .seg__face {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.seg__radio:focus-visible + .seg__face {
+  outline: 2px solid var(--note);
+  outline-offset: 3px;
+}

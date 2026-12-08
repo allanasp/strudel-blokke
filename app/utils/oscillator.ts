@@ -15,6 +15,10 @@ export function vowelsToMini(vowels: Vowel[], bars: number) {
 }
 
 export interface OscillatorSettings {
+  /* Which oscillator this is; it keeps its code lines apart from the others' */
+  id: number;
+  /* A muted oscillator is left out, written _$: like in the Strudel workshop */
+  muted: boolean;
   /* Always 4 bars of 16 steps; the loop plays the first bars × stepCount of them */
   grid: string[][];
   bars: BarCount;
@@ -33,13 +37,11 @@ export interface OscillatorSettings {
   cutoff: number;
   resonance: number;
   gain: number;
-  /* Strudel's own views of the sound */
-  scope: boolean;
-  spectrum: boolean;
-  pianoroll: boolean;
 }
 
 export const defaultOscillator: OscillatorSettings = {
+  id: 1,
+  muted: false,
   grid: [
     ['c3', '_', 'd#3', 'g3', 'a#2', '_', '_', '~', 'c3', 'd#3', 'g3', 'c4', 'a#3', 'g3', 'd#3', 'a#2'],
     ...Array.from({ length: MAX_BARS - 1 }, emptyBar)
@@ -57,38 +59,50 @@ export const defaultOscillator: OscillatorSettings = {
   filter: 'lpf',
   cutoff: 1200,
   resonance: 6,
-  gain: 0.7,
-  scope: true,
-  spectrum: false,
-  pianoroll: true
+  gain: 0.7
 };
 
 /* The resonance method that belongs to each filter */
 const qMethod: Record<FilterType, string> = { lpf: 'lpq', hpf: 'hpq', bpf: 'bpq' };
 
-/* Which setting a line of code comes from, so a change can light that line up */
-export type SettingKey = keyof OscillatorSettings;
+/* A fresh oscillator. The first plays the melody; the second starts as a bass under it,
+   so adding one is heard at once; the rest start empty. */
+export function newOscillator(id: number, nth = 0): OscillatorSettings {
+  const base: OscillatorSettings = {
+    ...defaultOscillator,
+    id,
+    grid: defaultOscillator.grid.map((bar) => [...bar]),
+    vowels: [...defaultOscillator.vowels]
+  };
+  if (nth === 1) {
+    base.grid[0] = ['c2', '_', '_', '_', 'g1', '_', 'a#1', '_', ...Array.from({ length: 8 }, () => '~')];
+    base.waveform = 'triangle';
+    base.cutoff = 600;
+    base.resonance = 2;
+    base.gain = 0.8;
+  } else if (nth > 1) {
+    base.grid = base.grid.map(emptyBar);
+  }
+  return base;
+}
 
+const round = (value: number, digits: number) => Number(value.toFixed(digits)).toString();
+
+/* One line of code: what comes before it ($: or the dot), the method and its argument.
+   The key says which oscillator and setting it comes from, so a change can light it up. */
 export interface CodeLine {
-  key: SettingKey;
+  key: string;
+  lead: string;
   method: string;
   arg: string;
 }
 
-/* A fresh copy, so the steps are never shared between two settings */
-export const freshOscillator = (): OscillatorSettings => ({
-  ...defaultOscillator,
-  grid: defaultOscillator.grid.map((bar) => [...bar]),
-  vowels: [...defaultOscillator.vowels]
-});
-
-const round = (value: number, digits: number) => Number(value.toFixed(digits)).toString();
-
-export function codeLines(s: OscillatorSettings): CodeLine[] {
+/* The calls that make one oscillator's sound, one per setting */
+export function calls(s: OscillatorSettings) {
   return [
     { key: 'grid', method: 'note', arg: JSON.stringify(gridToMini(s.grid, s.bars, s.stepCount)) },
     { key: 'waveform', method: 's', arg: JSON.stringify(s.waveform) },
-    ...(s.vowel ? [{ key: 'vowels' as const, method: 'vowel', arg: JSON.stringify(vowelsToMini(s.vowels, s.bars)) }] : []),
+    ...(s.vowel ? [{ key: 'vowels', method: 'vowel', arg: JSON.stringify(vowelsToMini(s.vowels, s.bars)) }] : []),
     { key: 'attack', method: 'attack', arg: round(s.attack, 3) },
     { key: 'decay', method: 'decay', arg: round(s.decay, 3) },
     { key: 'sustain', method: 'sustain', arg: round(s.sustain, 2) },
@@ -96,44 +110,12 @@ export function codeLines(s: OscillatorSettings): CodeLine[] {
     { key: 'clip', method: 'clip', arg: round(s.clip, 2) },
     { key: 'cutoff', method: s.filter, arg: round(s.cutoff, 0) },
     { key: 'resonance', method: qMethod[s.filter], arg: round(s.resonance, 1) },
-    { key: 'gain', method: 'gain', arg: round(s.gain, 2) },
-    /* The inline views from the Strudel REPL, so the code shows the same on strudel.cc */
-    ...viewKeys.filter((k) => s[k]).map((k) => ({ key: k, method: `_${k}`, arg: '' }))
+    { key: 'gain', method: 'gain', arg: round(s.gain, 2) }
   ];
 }
 
-export const viewKeys = ['scope', 'spectrum', 'pianoroll'] as const;
-export type ViewKey = (typeof viewKeys)[number];
-
-/* The ids Strudel uses for the analyser and for each drawing loop */
-export const ANALYSER_ID = 1;
-export const PIANOROLL_ID = 3;
-
-const ink = '#f2ede0';
-const ink3 = '#9a9486';
-const note = '#6b99ff';
-
-/* What actually runs: the same code, but the views draw on the block's own canvases
-   (window.__blokke) instead of over the whole page */
-export function toRunCode(s: OscillatorSettings): string {
-  const base = toCode({ ...s, scope: false, spectrum: false, pianoroll: false });
-  const extra: string[] = [];
-  if (s.spectrum) {
-    extra.push(`.spectrum({ id: ${ANALYSER_ID}, ctx: window.__blokke.spectrum, color: '${note}', thickness: 2 })`);
-  } else if (s.scope) {
-    extra.push(`.analyze(${ANALYSER_ID})`);
-  }
-  if (s.pianoroll) {
-    extra.push(
-      /* The pianoroll only draws notes that carry its id as a tag */
-      `.tag(${PIANOROLL_ID}).pianoroll({ id: ${PIANOROLL_ID}, ctx: window.__blokke.pianoroll, cycles: ${Math.max(2, s.bars)}, playhead: 0.5, active: '${note}', inactive: '${ink3}', playheadColor: '${ink}', fill: 1, fillActive: 1 })`
-    );
-  }
-  return [base, ...extra.map((e) => `  ${e}`)].join('\n');
-}
-
-/* The code Strudel runs is exactly the code on screen */
-export function toCode(s: OscillatorSettings): string {
-  const [first, ...rest] = codeLines(s);
+/* One oscillator as a chain of calls: note("…").s("…")… */
+export function chain(s: OscillatorSettings): string {
+  const [first, ...rest] = calls(s);
   return [`${first!.method}(${first!.arg})`, ...rest.map((l) => `  .${l.method}(${l.arg})`)].join('\n');
 }

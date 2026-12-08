@@ -28,7 +28,8 @@
     prettyNote
   } from '~/utils/piano';
 
-  const props = defineProps<{ grid: string[][]; sound: Record<string, string | number> }>();
+  const props = defineProps<{ grid: string[][]; sound: Record<string, string | number>; active: boolean }>();
+  const uid = useId();
   const stepCount = defineModel<StepCount>('stepCount', { required: true });
   const bars = defineModel<BarCount>('bars', { required: true });
 
@@ -144,7 +145,8 @@
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    if (ignore(e)) return;
+    /* Only the open oscillator that was last touched listens to the keys */
+    if (!props.active || ignore(e)) return;
     const key = PIANO_KEYS.find((k) => k.code === e.code);
     if (key) {
       e.preventDefault();
@@ -213,7 +215,7 @@
 <template>
   <div class="seq">
     <div class="seq__head">
-      <span class="seq__title" id="steps-title">Toner</span>
+      <span class="seq__title" :id="`${uid}-steps`">Toner</span>
       <div class="seq__counts">
         <div class="seq__group" role="radiogroup" aria-label="Takter i loopet">
           <button
@@ -246,7 +248,7 @@
       </div>
     </div>
 
-    <div class="bars" aria-labelledby="steps-title">
+    <div class="bars" :aria-labelledby="`${uid}-steps`">
       <div v-for="(bar, b) in props.grid.slice(0, bars)" :key="b" class="bar">
         <span v-if="bars > 1" :class="['bar__num', { 'bar__num--now': playing && now.bar === b }]">{{ b + 1 }}</span>
         <ol :class="['steps', `steps--${stepCount}`]" :aria-label="`Takt ${b + 1}`">
@@ -305,7 +307,7 @@
         type="button"
         class="fold__head"
         :aria-expanded="pianoOpen"
-        aria-controls="piano-panel"
+        :aria-controls="`${uid}-piano`"
         @click="pianoOpen = !pianoOpen"
       >
         <svg class="fold__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -315,7 +317,7 @@
         <span class="fold__meta">Oktav {{ octave }} · tasterne <kbd>A</kbd>–<kbd>Æ</kbd></span>
       </button>
 
-      <div v-show="pianoOpen" id="piano-panel" class="fold__body">
+      <div v-show="pianoOpen" :id="`${uid}-piano`" class="fold__body">
         <div class="piano" aria-label="Klaviatur" role="group">
           <button
             v-for="k in whiteKeys"

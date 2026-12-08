@@ -2,7 +2,7 @@
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   devtools: { enabled: false },
-  css: ['@fontsource/alata/400.css', '@fontsource/staatliches/400.css', '~/assets/main.css'],
+  css: ['@fontsource/alata/400.css', '@fontsource/staatliches/400.css', '~/assets/main.css', '~/assets/controls.css'],
   app: {
     head: {
       htmlAttrs: { lang: 'da' },

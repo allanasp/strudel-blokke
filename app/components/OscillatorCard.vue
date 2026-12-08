@@ -1,0 +1,324 @@
+<script setup lang="ts">
+  /* One oscillator: notes, waveform, envelope, filter and gain. It folds out from a header
+     that shows what it plays, and it can be muted or taken away. */
+  import { gridToMini } from '~/utils/notes';
+  import { newOscillator, type FilterType, type OscillatorSettings, type Waveform } from '~/utils/oscillator';
+
+  const props = defineProps<{
+    settings: OscillatorSettings;
+    number: number;
+    active: boolean;
+    canRemove: boolean;
+  }>();
+  const emit = defineEmits<{ activate: []; remove: [] }>();
+  const open = defineModel<boolean>('open', { required: true });
+
+  const s = props.settings;
+  const uid = useId();
+
+  /* Opening a card makes it the one the computer keys play */
+  watch(open, (now) => now && emit('activate'));
+
+  const waveforms: { value: Waveform; label: string; path: string }[] = [
+    { value: 'sine', label: 'Sinus', path: 'M2 12 C6 2, 10 2, 14 12 S22 22, 26 12' },
+    { value: 'triangle', label: 'Trekant', path: 'M2 12 L8 4 L20 20 L26 12' },
+    { value: 'sawtooth', label: 'Savtak', path: 'M2 20 L14 4 L14 20 L26 4' },
+    { value: 'square', label: 'Firkant', path: 'M2 20 L2 4 L14 4 L14 20 L26 20 L26 4' }
+  ];
+  const waveform = computed(() => waveforms.find((w) => w.value === s.waveform)!);
+
+  const filters: { value: FilterType; label: string }[] = [
+    { value: 'lpf', label: 'Lavpas' },
+    { value: 'hpf', label: 'Højpas' },
+    { value: 'bpf', label: 'Båndpas' }
+  ];
+
+  /* The block's sound as Strudel's own settings, for a single note from the piano */
+  const filterKeys: Record<FilterType, [string, string]> = {
+    lpf: ['cutoff', 'resonance'],
+    hpf: ['hcutoff', 'hresonance'],
+    bpf: ['bandf', 'bandq']
+  };
+  const sound = computed(() => {
+    const [f, q] = filterKeys[s.filter];
+    return {
+      s: s.waveform,
+      ...(s.vowel ? { vowel: s.vowels[0]! } : {}),
+      attack: s.attack,
+      decay: s.decay,
+      sustain: s.sustain,
+      release: s.release,
+      gain: s.gain,
+      [f]: s.cutoff,
+      [q]: s.resonance
+    };
+  });
+
+  /* What the folded card shows of its notes */
+  const notesSummary = computed(() => gridToMini(s.grid, s.bars, s.stepCount));
+
+  /* Back to how this oscillator started, keeping its place */
+  const reset = () => Object.assign(s, newOscillator(s.id, props.number - 1), { muted: s.muted });
+</script>
+
+<template>
+  <section
+    :class="['card', { 'card--open': open, 'card--active': active && open, 'card--muted': s.muted }]"
+    :aria-labelledby="`${uid}-title`"
+    @pointerdown="emit('activate')"
+  >
+    <header class="card__head">
+      <button
+        type="button"
+        class="card__toggle"
+        :aria-expanded="open"
+        :aria-controls="`${uid}-body`"
+        @click="open = !open"
+      >
+        <svg class="card__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <h2 :id="`${uid}-title`" class="card__title">Oscillator {{ number }}</h2>
+        <svg class="card__wave" viewBox="0 0 28 24" width="24" height="20" aria-hidden="true">
+          <path :d="waveform.path" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        </svg>
+        <code class="card__notes">{{ notesSummary }}</code>
+      </button>
+
+      <div class="card__actions">
+        <button
+          type="button"
+          class="card__action"
+          :aria-pressed="s.muted"
+          :title="s.muted ? 'Slå lyden til igen' : 'Slå lyden fra (_$: i koden)'"
+          @click="s.muted = !s.muted"
+        >
+          {{ s.muted ? 'Slået fra' : 'Mute' }}
+        </button>
+        <button
+          v-if="canRemove"
+          type="button"
+          class="card__action"
+          :aria-label="`Fjern oscillator ${number}`"
+          @click="emit('remove')"
+        >
+          Fjern
+        </button>
+      </div>
+    </header>
+
+    <div v-show="open" :id="`${uid}-body`" class="card__body">
+      <PianoSequencer
+        v-model:step-count="s.stepCount"
+        v-model:bars="s.bars"
+        :grid="s.grid"
+        :sound="sound"
+        :active="active && open"
+      />
+
+      <fieldset class="group">
+        <legend class="group__title">Bølgeform</legend>
+        <div class="seg">
+          <label v-for="w in waveforms" :key="w.value" class="seg__item">
+            <input v-model="s.waveform" class="seg__radio" type="radio" :name="`${uid}-waveform`" :value="w.value" />
+            <span class="seg__face">
+              <svg viewBox="0 0 28 24" width="28" height="24" aria-hidden="true">
+                <path :d="w.path" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+              </svg>
+              {{ w.label }}
+            </span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend class="group__title">Envelope</legend>
+        <EnvelopeCurve v-bind="{ attack: s.attack, decay: s.decay, sustain: s.sustain, release: s.release }" />
+        <div class="grid">
+          <RangeControl v-model="s.attack" label="Attack" :min="0" :max="1" :step="0.005" unit="s" :digits="3" />
+          <RangeControl v-model="s.decay" label="Decay" :min="0" :max="1.5" :step="0.01" unit="s" />
+          <RangeControl v-model="s.sustain" label="Sustain" :min="0" :max="1" :step="0.01" />
+          <RangeControl v-model="s.release" label="Release" :min="0" :max="2" :step="0.01" unit="s" />
+          <RangeControl v-model="s.clip" label="Tonelængde (clip)" :min="0.05" :max="1" :step="0.05" />
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend class="group__title">Filter</legend>
+        <div class="seg">
+          <label v-for="f in filters" :key="f.value" class="seg__item">
+            <input v-model="s.filter" class="seg__radio" type="radio" :name="`${uid}-filter`" :value="f.value" />
+            <span class="seg__face">{{ f.label }}</span>
+          </label>
+        </div>
+        <div class="grid">
+          <RangeControl v-model="s.cutoff" label="Frekvens" :min="40" :max="16000" log unit="Hz" :digits="0" />
+          <RangeControl v-model="s.resonance" label="Resonans" :min="0" :max="30" :step="0.5" :digits="1" />
+        </div>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend class="group__title">Styrke</legend>
+        <RangeControl v-model="s.gain" label="Gain" :min="0" :max="1.2" :step="0.01" />
+      </fieldset>
+
+      <div class="group">
+        <span class="group__title">Ekstra</span>
+        <VowelSetting v-model:on="s.vowel" :vowels="s.vowels" :bars="s.bars" />
+      </div>
+
+      <button type="button" class="card__reset" @click="reset">Nulstil</button>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+  .card {
+    border: 1px solid rgb(242 237 224 / 0.12);
+    border-radius: 16px;
+    background: rgb(10 10 9 / 0.88);
+    transition: border-color 150ms var(--ease);
+  }
+
+  /* The open card the computer keys play has a blue edge */
+  .card--active {
+    border-color: rgb(107 153 255 / 0.6);
+  }
+
+  .card--muted .card__toggle {
+    opacity: 0.5;
+  }
+
+  .card__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px 12px 20px;
+  }
+
+  .card__toggle {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .card__chevron {
+    flex: none;
+    color: var(--ink-3);
+    transition: transform 160ms var(--ease);
+  }
+
+  .card__toggle[aria-expanded='true'] .card__chevron {
+    transform: rotate(90deg);
+  }
+
+  .card__title {
+    flex: none;
+    font-family: var(--font-display);
+    font-size: clamp(26px, 3.4vw, 34px);
+    line-height: 1;
+  }
+
+  .card__wave {
+    flex: none;
+    color: var(--note);
+  }
+
+  .card__notes {
+    overflow: hidden;
+    color: var(--ink-3);
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 13px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .card__actions {
+    display: flex;
+    flex: none;
+    gap: 6px;
+  }
+
+  .card__action {
+    min-height: 34px;
+    padding: 0 12px;
+    border: 1px solid rgb(242 237 224 / 0.16);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .card__action:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .card__action[aria-pressed='true'] {
+    border-color: #ff8f7a;
+    color: #ff8f7a;
+  }
+
+  .card__toggle:focus-visible,
+  .card__action:focus-visible,
+  .card__reset:focus-visible {
+    outline: 2px solid var(--note);
+    outline-offset: 3px;
+  }
+
+  .card__body {
+    display: grid;
+    gap: 28px;
+    padding: 8px 32px 32px;
+  }
+
+  .card__reset {
+    justify-self: start;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 1px solid rgb(242 237 224 / 0.3);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .card__reset:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  @media (max-width: 820px) {
+    .card__head {
+      padding: 10px 12px 10px 14px;
+    }
+
+    .card__body {
+      padding: 4px 18px 24px;
+    }
+
+    .card__notes {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card__chevron {
+      transition: none;
+    }
+  }
+</style>

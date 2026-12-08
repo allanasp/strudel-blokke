@@ -1,6 +1,6 @@
 /* One Strudel engine for the page. It is loaded on the first press of play,
    because browsers only allow sound after a click, and Strudel needs window. */
-import { ANALYSER_ID, PIANOROLL_ID } from '~/utils/oscillator';
+import { ANALYSER_ID, PIANOROLL_ID } from '~/utils/program';
 
 type StrudelModule = typeof import('@strudel/web');
 type Views = { spectrum: boolean; pianoroll: boolean };
