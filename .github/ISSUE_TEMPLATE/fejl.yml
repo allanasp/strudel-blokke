@@ -1,0 +1,27 @@
+name: Meld en fejl / Report a bug
+description: Noget virker ikke, som det skal. / Something does not work as it should.
+labels: ["fejl"]
+body:
+  - type: textarea
+    id: hvad
+    attributes:
+      label: Hvad skete der? / What happened?
+      description: Beskriv fejlen kort. / Describe the bug briefly.
+    validations:
+      required: true
+  - type: textarea
+    id: trin
+    attributes:
+      label: Hvordan får man den frem? / How can it be reproduced?
+      placeholder: |
+        1. Åbn ... / Open ...
+        2. Klik på ... / Click ...
+  - type: textarea
+    id: forventet
+    attributes:
+      label: Hvad havde du forventet? / What did you expect?
+  - type: input
+    id: browser
+    attributes:
+      label: Browser og enhed / Browser and device
+      placeholder: Safari på iPhone, Chrome på Mac ...

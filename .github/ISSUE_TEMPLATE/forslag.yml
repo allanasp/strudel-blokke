@@ -1,0 +1,15 @@
+name: Foreslå en funktion / Suggest a feature
+description: En idé til noget nyt eller noget, der kan blive bedre. / An idea for something new or better.
+labels: ["forslag"]
+body:
+  - type: textarea
+    id: ide
+    attributes:
+      label: Hvad er idéen? / What is the idea?
+    validations:
+      required: true
+  - type: textarea
+    id: hvorfor
+    attributes:
+      label: Hvad skal den bruges til? / What would it be used for?
+      description: Fx i undervisning, i studiet eller derhjemme. / For example in teaching, in the studio or at home.
