@@ -8,15 +8,28 @@
 
   const root = ref<HTMLElement>();
   let observer: ResizeObserver | undefined;
+
+  function send() {
+    if (!root.value) return;
+    const height = Math.ceil(root.value.getBoundingClientRect().height);
+    window.parent.postMessage({ type: 'rytmeboks:height', height }, '*');
+  }
+
+  /* The page around may be ready after the first height was sent, so it can ask again */
+  function onAsk(e: MessageEvent) {
+    if ((e.data as { type?: string })?.type === 'rytmeboks:ask') send();
+  }
+
   onMounted(() => {
     if (window.parent === window || !root.value) return;
-    observer = new ResizeObserver(() => {
-      const height = Math.ceil(root.value!.getBoundingClientRect().height);
-      window.parent.postMessage({ type: 'rytmeboks:height', height }, '*');
-    });
+    observer = new ResizeObserver(send);
     observer.observe(root.value);
+    window.addEventListener('message', onAsk);
   });
-  onBeforeUnmount(() => observer?.disconnect());
+  onBeforeUnmount(() => {
+    observer?.disconnect();
+    window.removeEventListener('message', onAsk);
+  });
 </script>
 
 <template>
