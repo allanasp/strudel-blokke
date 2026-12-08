@@ -144,13 +144,15 @@
       <div class="pads" role="grid" :aria-label="`Trommemønster, ${d.stepCount} trin`" :style="{ '--steps': d.stepCount }">
         <div v-for="(kind, row) in d.kinds" :key="kind" class="pads__row" role="row">
           <span class="pads__name" role="rowheader">
-            {{ drumNames[kind] }} <code class="pads__code">{{ kind }}</code>
-            <span
-              v-if="kind === 'bd' && sidechain"
-              class="pads__duck"
-              title="Med sidechain er stortrommen sit eget mønster, stortromme:, der trykker de pumpende lyde ned"
-            >
-              sidechain
+            <span class="pads__label">
+              {{ drumNames[kind] }} <code class="pads__code">{{ kind }}</code>
+              <span
+                v-if="kind === 'bd' && sidechain"
+                class="pads__duck"
+                title="Med sidechain er stortrommen sit eget mønster, stortromme:, der trykker de pumpende lyde ned"
+              >
+                sidechain
+              </span>
             </span>
             <button
               v-if="d.kinds.length > 1"
@@ -402,7 +404,7 @@
 
   .pads__row {
     display: grid;
-    grid-template-columns: 136px repeat(var(--steps), minmax(0, 1fr));
+    grid-template-columns: 172px repeat(var(--steps), minmax(0, 1fr));
     align-items: center;
     gap: 4px;
   }
@@ -410,11 +412,20 @@
   /* The name, its code, and the sidechain mark under them when there is no room */
   .pads__name {
     display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 8px;
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+
+  .pads__label {
+    display: flex;
+    flex: 1;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 2px 6px;
-    color: var(--ink-2);
-    font-size: 15px;
+    min-width: 0;
   }
 
   .pads__code {
@@ -433,29 +444,25 @@
     line-height: 1.5;
   }
 
-  /* Shown on hover and focus, so the names stay quiet */
+  /* Always there, quiet until you point at it; a row goes with one click */
   .pads__remove {
     display: inline-grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
+    width: 28px;
+    height: 28px;
+    flex: none;
     padding: 0;
-    border: 0;
+    border: 1px solid rgb(242 237 224 / 0.16);
     border-radius: 999px;
     background: transparent;
     color: var(--ink-3);
     cursor: pointer;
-    opacity: 0;
-    transition: opacity 120ms var(--ease);
-  }
-
-  .pads__row:hover .pads__remove,
-  .pads__remove:focus-visible {
-    opacity: 1;
+    transition: color 120ms var(--ease), border-color 120ms var(--ease);
   }
 
   .pads__remove:hover {
     color: #ff8f7a;
+    border-color: #ff8f7a;
   }
 
   .pads__remove:focus-visible,
@@ -472,13 +479,6 @@
   .pads__add:hover {
     color: var(--ink);
     border-color: var(--ink);
-  }
-
-  /* No hover on a phone: the remove buttons always show */
-  @media (hover: none) {
-    .pads__remove {
-      opacity: 1;
-    }
   }
 
   .pads__cell {
