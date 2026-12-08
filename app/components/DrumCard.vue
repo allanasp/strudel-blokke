@@ -4,12 +4,14 @@
      muted or taken away. The grid is one tab stop; the arrow keys move between pads. */
   import {
     drumBanks,
+    addKind,
     drumKinds,
     drumNames,
     drumStepCounts,
     drumsToMini,
     emptyRows,
     newDrums,
+    removeKind,
     rescaleRows,
     type DrumKind,
     type DrumSettings
@@ -38,7 +40,7 @@
   onBeforeUnmount(() => cancelAnimationFrame(frame));
 
   /* Fetch the samples as soon as it plays, or the machine changes, so the first beat is heard */
-  const warm = () => drumKinds.forEach((k) => hit(k, d.bank, 0));
+  const warm = () => d.kinds.forEach((k) => hit(k, d.bank, 0));
   watch(
     () => [props.playing, d.bank] as const,
     ([playing]) => playing && warm(),
@@ -64,7 +66,7 @@
     const m = MOVES[e.key];
     if (!m) return;
     e.preventDefault();
-    const r = (row + m[0] + drumKinds.length) % drumKinds.length;
+    const r = (row + m[0] + d.kinds.length) % d.kinds.length;
     const c = (col + m[1] + d.stepCount) % d.stepCount;
     focus.value = { row: r, col: c };
     pads.get(`${r}:${c}`)?.focus();
@@ -80,6 +82,17 @@
   );
 
   const clear = () => (d.rows = emptyRows());
+
+  /* The drums not on the card yet, to add one */
+  const missing = computed(() => drumKinds.filter((k) => !d.kinds.includes(k)));
+  function add(kind: DrumKind) {
+    addKind(d, kind);
+    hit(kind, d.bank, d.gain);
+  }
+  function remove(kind: DrumKind) {
+    removeKind(d, kind);
+    if (focus.value.row >= d.kinds.length) focus.value = { row: Math.max(0, d.kinds.length - 1), col: focus.value.col };
+  }
   const reset = () =>
     Object.assign(d, newDrums(), { muted: d.muted, scope: d.scope, duckDepth: d.duckDepth, duckAttack: d.duckAttack });
 </script>
@@ -129,7 +142,7 @@
 
     <div v-show="open" :id="`${uid}-body`" class="card__body">
       <div class="pads" role="grid" :aria-label="`Trommemønster, ${d.stepCount} trin`" :style="{ '--steps': d.stepCount }">
-        <div v-for="(kind, row) in drumKinds" :key="kind" class="pads__row" role="row">
+        <div v-for="(kind, row) in d.kinds" :key="kind" class="pads__row" role="row">
           <span class="pads__name" role="rowheader">
             {{ drumNames[kind] }} <code class="pads__code">{{ kind }}</code>
             <span
@@ -139,6 +152,18 @@
             >
               sidechain
             </span>
+            <button
+              v-if="d.kinds.length > 1"
+              type="button"
+              class="pads__remove"
+              :aria-label="`Fjern ${drumNames[kind]}`"
+              :title="`Fjern ${drumNames[kind]}`"
+              @click="remove(kind)"
+            >
+              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </button>
           </span>
           <span v-for="col in d.stepCount" :key="col" class="pads__cell" role="gridcell">
             <button
@@ -158,6 +183,18 @@
               @keydown="onKey($event, row, col - 1)"
             />
           </span>
+        </div>
+      </div>
+
+      <div v-if="missing.length" class="group">
+        <span class="group__title">Tilføj tromme</span>
+        <div class="seg">
+          <button v-for="k in missing" :key="k" type="button" class="seg__face pads__add" @click="add(k)">
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+              <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            {{ drumNames[k] }} <span class="seg__hint">{{ k }}</span>
+          </button>
         </div>
       </div>
 
@@ -394,6 +431,54 @@
     color: var(--note);
     font-size: 12px;
     line-height: 1.5;
+  }
+
+  /* Shown on hover and focus, so the names stay quiet */
+  .pads__remove {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-3);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 120ms var(--ease);
+  }
+
+  .pads__row:hover .pads__remove,
+  .pads__remove:focus-visible {
+    opacity: 1;
+  }
+
+  .pads__remove:hover {
+    color: #ff8f7a;
+  }
+
+  .pads__remove:focus-visible,
+  .pads__add:focus-visible {
+    outline: 2px solid var(--note);
+    outline-offset: 3px;
+  }
+
+  .pads__add {
+    font: inherit;
+    font-size: 15px;
+  }
+
+  .pads__add:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  /* No hover on a phone: the remove buttons always show */
+  @media (hover: none) {
+    .pads__remove {
+      opacity: 1;
+    }
   }
 
   .pads__cell {

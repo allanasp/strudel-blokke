@@ -6,16 +6,25 @@
    a kick on every beat is bd*4, a hihat between them [~ hh]*4. */
 import type { CodeLine } from './oscillator';
 
-export const drumKinds = ['bd', 'sd', 'hh', 'oh', 'cp'] as const;
+/* Every drum the card can have, in the order they stand; all four drum machines have them */
+export const drumKinds = ['bd', 'sd', 'rim', 'cp', 'hh', 'oh', 'cr', 'ht', 'mt', 'lt'] as const;
 export type DrumKind = (typeof drumKinds)[number];
 
 export const drumNames: Record<DrumKind, string> = {
   bd: 'Stortromme',
   sd: 'Lilletromme',
+  rim: 'Kant',
+  cp: 'Klap',
   hh: 'Hihat',
   oh: 'Åben hihat',
-  cp: 'Klap'
+  cr: 'Bækken',
+  ht: 'Høj tam',
+  mt: 'Mellemtam',
+  lt: 'Dyb tam'
 };
+
+/* The drums a new card starts with */
+const startKinds: DrumKind[] = ['bd', 'sd', 'hh', 'oh', 'cp'];
 
 /* Drum machines from Strudel's own sample library; strudel.cc has the same */
 export const drumBanks = [
@@ -38,6 +47,8 @@ export interface DrumSettings {
   bank: DrumBank;
   /* Steps in the bar; the rows always keep 16, and the loop plays the first ones */
   stepCount: DrumStepCount;
+  /* The drums on the card, in drumKinds order; the rest are kept empty */
+  kinds: DrumKind[];
   rows: Record<DrumKind, boolean[]>;
   gain: number;
   scope: boolean;
@@ -62,12 +73,12 @@ export function newDrums(): DrumSettings {
     muted: false,
     bank: 'RolandTR909',
     stepCount: 8,
+    kinds: [...startKinds],
     rows: {
+      ...emptyRows(),
       bd: row([0, 2, 4, 6]),
       sd: row([2, 6]),
-      hh: row([1, 3, 5, 7]),
-      oh: row([]),
-      cp: row([])
+      hh: row([1, 3, 5, 7])
     },
     gain: 0.9,
     scope: true,
@@ -76,8 +87,22 @@ export function newDrums(): DrumSettings {
   };
 }
 
-export const emptyRows = (): Record<DrumKind, boolean[]> =>
-  Object.fromEntries(drumKinds.map((k) => [k, row([])])) as Record<DrumKind, boolean[]>;
+export function emptyRows(): Record<DrumKind, boolean[]> {
+  return Object.fromEntries(drumKinds.map((k) => [k, row([])])) as Record<DrumKind, boolean[]>;
+}
+
+/* A drum onto the card, in its place in the order, with no steps on */
+export function addKind(d: DrumSettings, kind: DrumKind) {
+  if (d.kinds.includes(kind)) return;
+  d.rows[kind] = row([]);
+  d.kinds = drumKinds.filter((k) => k === kind || d.kinds.includes(k));
+}
+
+/* A drum off the card; its steps go with it */
+export function removeKind(d: DrumSettings, kind: DrumKind) {
+  d.kinds = d.kinds.filter((k) => k !== kind);
+  d.rows[kind] = row([]);
+}
 
 /* One drum's steps as mini-notation, as short as it repeats: bd*4, [~ sd]*2 or bd ~ ~ bd ~ ~ bd ~ */
 export function rowToMini(kind: DrumKind, steps: boolean[], count: number) {
@@ -95,9 +120,9 @@ export function rowToMini(kind: DrumKind, steps: boolean[], count: number) {
 const plays = (d: DrumSettings, k: DrumKind) => d.rows[k].slice(0, d.stepCount).some(Boolean);
 
 /* All the drums that play, side by side; silence when none does */
-export function drumsToMini(d: DrumSettings, kinds: readonly DrumKind[] = drumKinds) {
+export function drumsToMini(d: DrumSettings, kinds: readonly DrumKind[] = d.kinds) {
   const parts = kinds
-    .filter((k) => plays(d, k))
+    .filter((k) => d.kinds.includes(k) && plays(d, k))
     .map((k) => rowToMini(k, d.rows[k], d.stepCount));
   return parts.length ? parts.join(', ') : '~';
 }
@@ -139,8 +164,8 @@ export function drumVoices(d: DrumSettings, sidechain: boolean): DrumVoice[] {
         : [])
     ]
   });
-  if (!sidechain || !plays(d, 'bd')) return [voice(DRUM_LABEL, drumKinds, false)];
-  const rest = drumKinds.filter((k) => k !== 'bd');
+  if (!sidechain || !d.kinds.includes('bd') || !plays(d, 'bd')) return [voice(DRUM_LABEL, d.kinds, false)];
+  const rest = d.kinds.filter((k) => k !== 'bd');
   return [
     ...(rest.some((k) => plays(d, k)) ? [voice(DRUM_LABEL, rest, false)] : []),
     voice(KICK_LABEL, ['bd'], true)
