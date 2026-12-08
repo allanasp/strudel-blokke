@@ -41,6 +41,8 @@
     const t = e.target as HTMLElement | null;
     if (!t) return false;
     if (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return true;
+    /* A question in the FAQ opens with space, as it should */
+    if (t.tagName === 'SUMMARY') return true;
     return t instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button'].includes(t.type);
   }
   function onSpace(e: KeyboardEvent) {
