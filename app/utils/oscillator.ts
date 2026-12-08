@@ -44,6 +44,8 @@ export function setLength(steps: string[], i: number, length: number, count: num
     if (j >= count) break;
     steps[j] = k < length ? HOLD : REST;
   }
+  /* A note it now covers may have held on further; those steps become rests */
+  for (let j = head + length; j < count && steps[j] === HOLD; j++) steps[j] = REST;
   return head;
 }
 
