@@ -5,12 +5,18 @@
  * banner is needed. Visitors who ask for Do Not Track are not counted. The
  * site is a single-page app after the first load, so each route change is
  * sent as its own page view.
+ *
+ * It is the same Matomo site as allanasp.dk, so every title starts with the
+ * host name: otherwise / here and / on allanasp.dk would count as one page.
+ * The embed page is not counted, because allanasp.dk counts the page it sits in.
  */
 const MATOMO_URL = 'https://matomo.30blackbirds.com/';
-/* [MANGLER] The site's ID in Matomo. Until it is set, nothing is tracked. */
-const SITE_ID = '';
+const SITE_ID = '3';
 
 type MatomoCommand = [string, ...unknown[]];
+
+/* strudel.allanasp.dk/ Rytmeboks · … */
+const title = () => `${window.location.hostname}/ ${document.title}`;
 
 declare global {
   interface Window {
@@ -19,7 +25,7 @@ declare global {
 }
 
 export default defineNuxtPlugin(() => {
-  if (!import.meta.env.PROD || !SITE_ID) return;
+  if (!import.meta.env.PROD || window.location.pathname.startsWith('/embed/')) return;
 
   /* matomo.js swaps window._paq for its own object, so always look it up */
   window._paq = window._paq || [];
@@ -29,6 +35,7 @@ export default defineNuxtPlugin(() => {
   paq(['enableLinkTracking']);
   paq(['setTrackerUrl', `${MATOMO_URL}matomo.php`]);
   paq(['setSiteId', SITE_ID]);
+  paq(['setDocumentTitle', title()]);
   paq(['trackPageView']);
 
   const script = document.createElement('script');
@@ -45,7 +52,7 @@ export default defineNuxtPlugin(() => {
       if (current === previous) return;
       paq(['setReferrerUrl', previous]);
       paq(['setCustomUrl', current]);
-      paq(['setDocumentTitle', document.title]);
+      paq(['setDocumentTitle', title()]);
       paq(['trackPageView']);
       previous = current;
     }, 0);

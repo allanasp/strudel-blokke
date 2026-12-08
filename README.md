@@ -28,7 +28,7 @@ Hver oscillator har:
 
 **Fejl og forslag**: Footeren linker til GitHubs formularer, [Meld en fejl](https://github.com/allanasp/strudel-blokke/issues/new?template=fejl.yml) og [Foreslå en funktion](https://github.com/allanasp/strudel-blokke/issues/new?template=forslag.yml).
 
-**Statistik**: Besøg tælles med Matomo uden cookies, og Do Not Track respekteres (`app/plugins/matomo.client.ts`). Indtil sitets ID er sat, tælles intet.
+**Statistik**: Besøg tælles med Matomo uden cookies, og Do Not Track respekteres (`app/plugins/matomo.client.ts`). Det er samme Matomo-site som allanasp.dk (site 3), så sidetitlen starter med domænet. Indlejringen tælles ikke, for allanasp.dk tæller siden, den står på.
 
 Koden på skærmen er præcis den, der spiller. Kopier den til strudel.cc, så lyder den ens.
 
