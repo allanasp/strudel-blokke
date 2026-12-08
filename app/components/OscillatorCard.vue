@@ -207,6 +207,7 @@
 
 <style scoped>
   .card {
+    min-width: 0;
     border: 1px solid rgb(242 237 224 / 0.12);
     border-radius: 16px;
     background: rgb(10 10 9 / 0.88);

@@ -220,9 +220,11 @@
     align-items: start;
   }
 
+  /* min-width 0: a long line of notes in a card shortens, it never widens the column */
   .rack__cards {
     display: grid;
     gap: 16px;
+    min-width: 0;
   }
 
   .songs {
