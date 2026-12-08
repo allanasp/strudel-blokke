@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /embed/
 
 Sitemap: https://strudel.allanasp.dk/sitemap.xml

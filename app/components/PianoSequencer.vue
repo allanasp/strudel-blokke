@@ -41,6 +41,7 @@
   const bars = defineModel<BarCount>('bars', { required: true });
 
   const { playing, preview, currentStep } = useStrudel();
+  const { t, lang } = useLang();
 
   /* The chosen step: which bar, which step in it, and which part of a split step */
   const sel = reactive({ bar: 0, step: 0, sub: 0 });
@@ -60,10 +61,18 @@
   /* How a step reads: notes stacked low to high, a rest, or a held note carried on */
   const stepNotes = (step: string) => notesIn(step).map(prettyNote).reverse();
   const valueLabel = (value: string) =>
-    value === REST ? 'pause' : value === HOLD ? 'holder tonen før' : notesIn(value).map(prettyNote).join(' ');
-  const stepLabel = (step: string, bar: number, i: number) => `Takt ${bar + 1}, trin ${i + 1}: ${valueLabel(step)}`;
+    value === REST
+      ? t('pause', 'rest')
+      : value === HOLD
+        ? t('holder tonen før', 'holds the note before')
+        : notesIn(value).map(prettyNote).join(' ');
+  const stepLabel = (step: string, bar: number, i: number) =>
+    t(`Takt ${bar + 1}, trin ${i + 1}: ${valueLabel(step)}`, `Bar ${bar + 1}, step ${i + 1}: ${valueLabel(step)}`);
   const partLabel = (part: string, bar: number, i: number, k: number, n: number) =>
-    `Takt ${bar + 1}, trin ${i + 1}, del ${k + 1} af ${n}: ${valueLabel(part)}`;
+    t(
+      `Takt ${bar + 1}, trin ${i + 1}, del ${k + 1} af ${n}: ${valueLabel(part)}`,
+      `Bar ${bar + 1}, step ${i + 1}, part ${k + 1} of ${n}: ${valueLabel(part)}`
+    );
   const choose = (bar: number, step: number, sub = 0) => Object.assign(sel, { bar, step, sub });
   const isLong = (bar: string[], i: number) => bar[i] !== HOLD && i + 1 < stepCount.value && bar[i + 1] === HOLD;
 
@@ -172,12 +181,12 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return true;
     /* While a settings box is open, the keys belong to it */
     if (document.querySelector('dialog[open]')) return true;
-    const t = e.target as HTMLElement | null;
-    if (!t) return false;
-    if (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return true;
-    if (t instanceof HTMLInputElement) {
-      if (['text', 'search', 'email', 'number', 'url', 'password'].includes(t.type)) return true;
-      if (t.type === 'range' && e.code.startsWith('Arrow')) return true;
+    const el = e.target as HTMLElement | null;
+    if (!el) return false;
+    if (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+    if (el instanceof HTMLInputElement) {
+      if (['text', 'search', 'email', 'number', 'url', 'password'].includes(el.type)) return true;
+      if (el.type === 'range' && e.code.startsWith('Arrow')) return true;
     }
     return false;
   }
@@ -255,9 +264,9 @@
 <template>
   <div class="seq">
     <div class="seq__head">
-      <span class="seq__title" :id="`${uid}-steps`">Toner</span>
+      <span class="seq__title" :id="`${uid}-steps`">{{ t('Toner', 'Notes') }}</span>
       <div class="seq__counts">
-        <div class="seq__group" role="radiogroup" aria-label="Takter i loopet">
+        <div class="seq__group" role="radiogroup" :aria-label="t('Takter i loopet', 'Bars in the loop')">
           <button
             v-for="n in barCounts"
             :key="n"
@@ -269,9 +278,9 @@
           >
             {{ n }}
           </button>
-          <span class="seq__count-label">takter</span>
+          <span class="seq__count-label">{{ t('takter', 'bars') }}</span>
         </div>
-        <div class="seq__group" role="radiogroup" aria-label="Trin i hver takt">
+        <div class="seq__group" role="radiogroup" :aria-label="t('Trin i hver takt', 'Steps in each bar')">
           <button
             v-for="n in stepCounts"
             :key="n"
@@ -283,7 +292,7 @@
           >
             {{ n }}
           </button>
-          <span class="seq__count-label">trin</span>
+          <span class="seq__count-label">{{ t('trin', 'steps') }}</span>
         </div>
       </div>
     </div>
@@ -291,7 +300,7 @@
     <div class="bars" :aria-labelledby="`${uid}-steps`">
       <div v-for="(bar, b) in props.grid.slice(0, bars)" :key="b" class="bar">
         <span v-if="bars > 1" :class="['bar__num', { 'bar__num--now': playing && now.bar === b }]">{{ b + 1 }}</span>
-        <ol :class="['steps', `steps--${stepCount}`]" :aria-label="`Takt ${b + 1}`">
+        <ol :class="['steps', `steps--${stepCount}`]" :aria-label="t(`Takt ${b + 1}`, `Bar ${b + 1}`)">
           <li v-for="(step, i) in bar.slice(0, stepCount)" :key="i">
             <!-- A split step: its parts side by side, each chosen on its own -->
             <div
@@ -307,7 +316,7 @@
                 }
               ]"
               role="group"
-              :aria-label="`Takt ${b + 1}, trin ${i + 1}, delt i ${partsOf(step).length}`"
+              :aria-label="t(`Takt ${b + 1}, trin ${i + 1}, delt i ${partsOf(step).length}`, `Bar ${b + 1}, step ${i + 1}, split in ${partsOf(step).length}`)"
             >
               <button
                 v-for="(part, k) in partsOf(step)"
@@ -358,8 +367,8 @@
 
     <div class="seq__edit">
       <div class="seq__row">
-      <div class="lengths" role="radiogroup" aria-label="Længde på den valgte tone, i trin">
-        <span class="lengths__label">Længde</span>
+      <div class="lengths" role="radiogroup" :aria-label="t('Længde på den valgte tone, i trin', 'Length of the chosen note, in steps')">
+        <span class="lengths__label">{{ t('Længde', 'Length') }}</span>
         <button
           v-for="n in lengths"
           :key="n"
@@ -368,14 +377,14 @@
           class="tool"
           :aria-checked="selLength === n"
           :disabled="selHead + n > stepCount"
-          :title="`${n} trin (tasten ${n})`"
+          :title="t(`${n} trin (tasten ${n})`, `${n} ${n === 1 ? 'step' : 'steps'} (key ${n})`)"
           @click="lengthen(n)"
         >
           {{ n }}
         </button>
       </div>
-      <div class="lengths" role="radiogroup" aria-label="Del det valgte trin i så mange dele">
-        <span class="lengths__label">Del</span>
+      <div class="lengths" role="radiogroup" :aria-label="t('Del det valgte trin i så mange dele', 'Split the chosen step into this many parts')">
+        <span class="lengths__label">{{ t('Del', 'Split') }}</span>
         <button
           v-for="n in splitCounts"
           :key="n"
@@ -383,7 +392,11 @@
           role="radio"
           class="tool"
           :aria-checked="selParts.length === n"
-          :title="n === 1 ? 'Ét trin, ikke delt' : `Del trinnet i ${n}: [${Array(n).fill('·').join(' ')}]`"
+          :title="
+            n === 1
+              ? t('Ét trin, ikke delt', 'One step, not split')
+              : t(`Del trinnet i ${n}: [${Array(n).fill('·').join(' ')}]`, `Split the step in ${n}: [${Array(n).fill('·').join(' ')}]`)
+          "
           @click="split(n)"
         >
           {{ n === 1 ? '–' : n }}
@@ -391,8 +404,8 @@
       </div>
       </div>
       <div class="seq__group">
-        <button type="button" class="tool" title="Pause (tasten ⌫)" @click="rest">Pause</button>
-        <button type="button" class="tool" @click="clearBar">Ryd takt</button>
+        <button type="button" class="tool" :title="t('Pause (tasten ⌫)', 'Rest (key ⌫)')" @click="rest">{{ t('Pause', 'Rest') }}</button>
+        <button type="button" class="tool" @click="clearBar">{{ t('Ryd takt', 'Clear bar') }}</button>
       </div>
     </div>
 
@@ -408,18 +421,18 @@
         <svg class="fold__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
-        <span class="fold__title">Klaviatur</span>
-        <span class="fold__meta">Oktav {{ octave }} · tasterne <kbd>A</kbd>–<kbd>Æ</kbd></span>
+        <span class="fold__title">{{ t('Klaviatur', 'Keyboard') }}</span>
+        <span class="fold__meta">{{ t('Oktav', 'Octave') }} {{ octave }} · {{ t('tasterne', 'keys') }} <kbd>A</kbd>–<kbd>Æ</kbd></span>
       </button>
 
       <div v-show="pianoOpen" :id="`${uid}-piano`" class="fold__body">
-        <div class="piano" aria-label="Klaviatur" role="group">
+        <div class="piano" :aria-label="t('Klaviatur', 'Keyboard')" role="group">
           <button
             v-for="k in whiteKeys"
             :key="k.code"
             type="button"
             :class="['key', 'key--white', { 'key--down': pressed.has(k.offset), 'key--on': selMidis.has(midiFor(k.offset)) }]"
-            :aria-label="`${prettyNote(midiToNote(midiFor(k.offset)))}, tasten ${k.label}`"
+            :aria-label="`${prettyNote(midiToNote(midiFor(k.offset)))}, ${t('tasten', 'key')} ${k.label}`"
             @pointerdown.prevent="onPointer(k.offset, $event)"
           >
             <span v-if="k.offset % 12 === 0" class="key__note">{{ prettyNote(midiToNote(midiFor(k.offset))) }}</span>
@@ -431,7 +444,7 @@
             type="button"
             :class="['key', 'key--black', { 'key--down': pressed.has(k.offset), 'key--on': selMidis.has(midiFor(k.offset)) }]"
             :style="{ left: `${k.left * 100}%` }"
-            :aria-label="`${prettyNote(midiToNote(midiFor(k.offset)))}, tasten ${k.label}`"
+            :aria-label="`${prettyNote(midiToNote(midiFor(k.offset)))}, ${t('tasten', 'key')} ${k.label}`"
             @pointerdown.prevent="onPointer(k.offset, $event)"
           >
             <span class="key__letter">{{ k.label }}</span>
@@ -440,22 +453,29 @@
 
         <div class="seq__tools">
           <div class="octave">
-            <button type="button" class="tool" aria-label="Oktav ned" :disabled="octave <= MIN_OCTAVE" @click="shiftOctave(-1)">
+            <button type="button" class="tool" :aria-label="t('Oktav ned', 'Octave down')" :disabled="octave <= MIN_OCTAVE" @click="shiftOctave(-1)">
               − <kbd>Z</kbd>
             </button>
-            <span class="octave__value">Oktav {{ octave }}</span>
-            <button type="button" class="tool" aria-label="Oktav op" :disabled="octave >= MAX_OCTAVE" @click="shiftOctave(1)">
+            <span class="octave__value">{{ t('Oktav', 'Octave') }} {{ octave }}</span>
+            <button type="button" class="tool" :aria-label="t('Oktav op', 'Octave up')" :disabled="octave >= MAX_OCTAVE" @click="shiftOctave(1)">
               + <kbd>X</kbd>
             </button>
           </div>
         </div>
 
-        <p class="seq__hint">
+        <p v-if="lang === 'da'" class="seq__hint">
           Vælg et trin, og spil en tone. <kbd>A</kbd>–<kbd>Æ</kbd> er de hvide tangenter,
           <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd> de sorte.
           Tryk flere taster på én gang, eller hold <kbd>Shift</kbd>, for at lave en akkord.
           <kbd>1</kbd>–<kbd>4</kbd> holder tonen over flere trin, og <kbd>Shift</kbd> + <kbd>2</kbd>–<kbd>4</kbd>
           deler trinnet, så flere toner deler dets tid: <code>[e3 g3]</code>. Pilene flytter trinnet og takten.
+        </p>
+        <p v-else class="seq__hint">
+          Choose a step, and play a note. <kbd>A</kbd>–<kbd>Æ</kbd> are the white keys,
+          <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd> the black ones.
+          Press several keys at once, or hold <kbd>Shift</kbd>, to make a chord.
+          <kbd>1</kbd>–<kbd>4</kbd> hold the note over several steps, and <kbd>Shift</kbd> + <kbd>2</kbd>–<kbd>4</kbd>
+          splits the step, so several notes share its time: <code>[e3 g3]</code>. The arrows move the step and the bar.
         </p>
       </div>
     </section>

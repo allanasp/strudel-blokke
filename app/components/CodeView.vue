@@ -3,6 +3,7 @@
   import type { CodeLine } from '~/utils/oscillator';
 
   const props = defineProps<{ lines: CodeLine[] }>();
+  const { t } = useLang();
 
   /* A counter per line; a new number restarts the light-up animation */
   const flashes = reactive<Record<string, number>>({});
@@ -59,7 +60,7 @@
     <figcaption class="code__head">
       <span class="code__label">Strudel</span>
       <span class="code__actions">
-        <button type="button" class="code__copy" :aria-label="copied ? 'Koden er kopieret' : 'Kopier koden til strudel.cc'" @click="copy">
+        <button type="button" class="code__copy" :aria-label="copied ? t('Koden er kopieret', 'The code is copied') : t('Kopier koden til strudel.cc', 'Copy the code for strudel.cc')" @click="copy">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path
               v-if="copied"
@@ -75,9 +76,9 @@
               <path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" />
             </g>
           </svg>
-          {{ copied ? 'Kopieret' : 'Kopier' }}
+          {{ copied ? t('Kopieret', 'Copied') : t('Kopier', 'Copy') }}
         </button>
-        <a class="code__copy" :href="strudelLink" target="_blank" rel="noopener" aria-label="Åbn koden på strudel.cc, i en ny fane">
+        <a class="code__copy" :href="strudelLink" target="_blank" rel="noopener" :aria-label="t('Åbn koden på strudel.cc, i en ny fane', 'Open the code on strudel.cc, in a new tab')">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path
               d="M9 2.5h4.5V7M13.5 2.5L7 9M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"
@@ -88,7 +89,7 @@
               stroke-linejoin="round"
             />
           </svg>
-          Åbn i strudel.cc
+          {{ t('Åbn i strudel.cc', 'Open in strudel.cc') }}
         </a>
       </span>
     </figcaption>

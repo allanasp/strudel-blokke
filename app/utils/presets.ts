@@ -4,19 +4,22 @@
    a note (db5), a chord (f5,ab5), a split step (db5|f5), a rest (~) or a hold (_). */
 import { MAX_BARS, MAX_STEPS, REST, type BarCount, type StepCount } from './notes';
 import { newOscillator, type OscillatorSettings } from './oscillator';
+import { tx, type Bilingual, type Lang } from '~/composables/useLang';
 
 export interface Preset {
   id: string;
-  title: string;
+  title: Bilingual;
   by?: string;
   /* A line about where it comes from and what to listen for */
-  about: string;
+  about: Bilingual;
   bpm: number;
   /* Beats in a bar, which the tempo counts: 3 in 3/4 and in 9/8 */
   beats: number;
   /* A plain beat on the drum machine under it */
   drums?: boolean;
-  oscillators: (Partial<Omit<OscillatorSettings, 'id' | 'grid'>> & {
+  oscillators: (Partial<Omit<OscillatorSettings, 'id' | 'grid' | 'name'>> & {
+    /* The card's name, in the language the page is in */
+    name?: Bilingual;
     bars: BarCount;
     stepCount: StepCount;
     /* One string per bar */
@@ -30,11 +33,17 @@ function bar(words: string) {
   return [...steps, ...Array.from({ length: MAX_STEPS - steps.length }, () => REST)];
 }
 
-export function oscillatorsOf(preset: Preset, firstId: number): OscillatorSettings[] {
-  return preset.oscillators.map(({ score, ...settings }, i) => {
+export function oscillatorsOf(preset: Preset, firstId: number, lang: Lang = 'da'): OscillatorSettings[] {
+  return preset.oscillators.map(({ score, name, ...settings }, i) => {
     const base = newOscillator(firstId + i, i);
     const grid = Array.from({ length: MAX_BARS }, (_, b) => bar(score[b] ?? score[b % score.length]!));
-    return { ...base, ...settings, grid, views: { ...base.views, ...settings.views } };
+    return {
+      ...base,
+      ...settings,
+      ...(name ? { name: tx(name, lang) } : {}),
+      grid,
+      views: { ...base.views, ...settings.views }
+    };
   });
 }
 
@@ -55,22 +64,24 @@ const soft = {
 export const presets: Preset[] = [
   {
     id: 'start',
-    title: 'Start',
-    about:
-      'Et lille riff på savtak, en bas der pumper med stortrommen (sidechain), og et trommebeat. Herfra bygger du selv.',
+    title: { da: 'Start', en: 'Start' },
+    about: {
+      da: 'Et lille riff på savtak, en bas der pumper med stortrommen (sidechain), og et trommebeat. Herfra bygger du selv.',
+      en: 'A small sawtooth riff, a bass that pumps with the kick (sidechain), and a drum beat. Build on it from here.'
+    },
     bpm: 120,
     beats: 4,
     drums: true,
     oscillators: [
       {
-        name: 'Riff',
+        name: { da: 'Riff', en: 'Riff' },
         bars: 1,
         stepCount: 8,
         score: ['c3 _ d#3 g3 a#2 _ _ ~']
       },
       {
         /* Long notes, so the pumping is heard: the kick pushes them down on every beat */
-        name: 'Bas',
+        name: { da: 'Bas', en: 'Bass' },
         waveform: 'sawtooth',
         attack: 0.01,
         decay: 0.3,
@@ -91,16 +102,18 @@ export const presets: Preset[] = [
   },
   {
     id: 'clair-de-lune',
-    title: 'Clair de lune',
+    title: { da: 'Clair de lune', en: 'Clair de lune' },
     by: 'Claude Debussy',
-    about:
-      'De første fire takter af Clair de lune fra Suite bergamasque (1905), i 9/8 og Des-dur. Tre stemmer: tersene øverst, en stemme i midten og tersene nedenunder. I takt 3 deler to toner et slag: [db5 f5].',
+    about: {
+      da: 'De første fire takter af Clair de lune fra Suite bergamasque (1905), i 9/8 og Des-dur. Tre stemmer: tersene øverst, en stemme i midten og tersene nedenunder. I takt 3 deler to toner et slag: [db5 f5].',
+      en: 'The first four bars of Clair de lune from Suite bergamasque (1905), in 9/8 and D-flat major. Three voices: the thirds on top, a voice in the middle and the thirds below. In bar 3 two notes share a beat: [db5 f5].'
+    },
     /* Andante très expressif: three dotted quarters at 39, a bar of 9/8 in about 4.6 seconds */
     bpm: 39,
     beats: 3,
     oscillators: [
       {
-        name: 'Øverste stemme',
+        name: { da: 'Øverste stemme', en: 'Top voice' },
         ...soft,
         gain: 0.7,
         bars: 4,
@@ -114,7 +127,7 @@ export const presets: Preset[] = [
         views: { scope: false, spectrum: false, pianoroll: true }
       },
       {
-        name: 'Mellemstemme',
+        name: { da: 'Mellemstemme', en: 'Middle voice' },
         ...soft,
         gain: 0.45,
         bars: 4,
@@ -123,7 +136,7 @@ export const presets: Preset[] = [
         views: { scope: false, spectrum: false, pianoroll: true }
       },
       {
-        name: 'Nederste stemme',
+        name: { da: 'Nederste stemme', en: 'Bottom voice' },
         ...soft,
         waveform: 'sine',
         cutoff: 1200,
@@ -142,16 +155,18 @@ export const presets: Preset[] = [
   },
   {
     id: 'gymnopedie-1',
-    title: 'Gymnopédie nr. 1',
+    title: { da: 'Gymnopédie nr. 1', en: 'Gymnopédie No. 1' },
     by: 'Erik Satie',
-    about:
-      'Takt 5 til 8 af Gymnopédie nr. 1 (1888), i 3/4, hvor melodien kommer ind. Bassen skifter mellem G og D på første slag, akkorderne Gmaj7 og Dmaj7 ligger på andet og tredje, og melodien svæver ovenover. Lent et douloureux: langsomt og smertefuldt.',
+    about: {
+      da: 'Takt 5 til 8 af Gymnopédie nr. 1 (1888), i 3/4, hvor melodien kommer ind. Bassen skifter mellem G og D på første slag, akkorderne Gmaj7 og Dmaj7 ligger på andet og tredje, og melodien svæver ovenover. Lent et douloureux: langsomt og smertefuldt.',
+      en: 'Bars 5 to 8 of Gymnopédie No. 1 (1888), in 3/4, where the melody comes in. The bass moves between G and D on the first beat, the chords Gmaj7 and Dmaj7 sit on the second and third, and the melody floats above. Lent et douloureux: slow and painful.'
+    },
     /* A quarter note at 69: one bar of three beats every 2.6 seconds */
     bpm: 69,
     beats: 3,
     oscillators: [
       {
-        name: 'Bas',
+        name: { da: 'Bas', en: 'Bass' },
         ...soft,
         waveform: 'sine',
         cutoff: 900,
@@ -163,7 +178,7 @@ export const presets: Preset[] = [
         views: { scope: true, spectrum: false, pianoroll: false }
       },
       {
-        name: 'Akkorder',
+        name: { da: 'Akkorder', en: 'Chords' },
         ...soft,
         gain: 0.4,
         cutoff: 1400,
@@ -173,7 +188,7 @@ export const presets: Preset[] = [
         views: { scope: false, spectrum: false, pianoroll: true }
       },
       {
-        name: 'Melodi',
+        name: { da: 'Melodi', en: 'Melody' },
         ...soft,
         waveform: 'sine',
         attack: 0.04,

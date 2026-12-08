@@ -5,22 +5,23 @@
    at the same time. A row that repeats is written short, the way people write it by hand:
    a kick on every beat is bd*4, a hihat between them [~ hh]*4. */
 import type { CodeLine } from './oscillator';
+import type { Bilingual } from '~/composables/useLang';
 
 /* Every drum the card can have, in the order they stand; all four drum machines have them */
 export const drumKinds = ['bd', 'sd', 'rim', 'cp', 'hh', 'oh', 'cr', 'ht', 'mt', 'lt'] as const;
 export type DrumKind = (typeof drumKinds)[number];
 
-export const drumNames: Record<DrumKind, string> = {
-  bd: 'Stortromme',
-  sd: 'Lilletromme',
-  rim: 'Kant',
-  cp: 'Klap',
-  hh: 'Hihat',
-  oh: 'Åben hihat',
-  cr: 'Bækken',
-  ht: 'Høj tam',
-  mt: 'Mellemtam',
-  lt: 'Dyb tam'
+export const drumNames: Record<DrumKind, Bilingual> = {
+  bd: { da: 'Stortromme', en: 'Kick' },
+  sd: { da: 'Lilletromme', en: 'Snare' },
+  rim: { da: 'Kant', en: 'Rim' },
+  cp: { da: 'Klap', en: 'Clap' },
+  hh: { da: 'Hihat', en: 'Hi-hat' },
+  oh: { da: 'Åben hihat', en: 'Open hi-hat' },
+  cr: { da: 'Bækken', en: 'Crash' },
+  ht: { da: 'Høj tam', en: 'High tom' },
+  mt: { da: 'Mellemtam', en: 'Mid tom' },
+  lt: { da: 'Dyb tam', en: 'Low tom' }
 };
 
 /* The drums a new card starts with */

@@ -7,6 +7,7 @@
   const on = defineModel<boolean>('on', { required: true });
 
   const { playing, currentStep } = useStrudel();
+  const { t } = useLang();
 
   const dialog = ref<HTMLDialogElement>();
   const uid = useId();
@@ -18,7 +19,7 @@
     if (e.target === dialog.value) close();
   }
 
-  const summary = computed(() => (on.value ? vowelsToMini(props.vowels, props.bars) : 'fra'));
+  const summary = computed(() => (on.value ? vowelsToMini(props.vowels, props.bars) : t('fra', 'off')));
 
   /* The bar that sounds now, so its vowel can be lit */
   const nowBar = ref(-1);
@@ -34,32 +35,38 @@
 <template>
   <div class="extra">
     <button type="button" :class="['chip', { 'chip--on': on }]" aria-haspopup="dialog" @click="open">
-      <span class="chip__name">Vokal</span>
+      <span class="chip__name">{{ t('Vokal', 'Vowel') }}</span>
       <span class="chip__value">{{ summary }}</span>
     </button>
 
     <dialog ref="dialog" class="box" :aria-labelledby="`${uid}-title`" @click="onDialogClick">
       <div class="box__inner">
         <header class="box__head">
-          <h3 :id="`${uid}-title`" class="box__title">Vokal</h3>
+          <h3 :id="`${uid}-title`" class="box__title">{{ t('Vokal', 'Vowel') }}</h3>
           <label class="lane__toggle">
             <input v-model="on" type="checkbox" class="lane__check" />
-            <span class="lane__switch">{{ on ? 'Til' : 'Fra' }}</span>
+            <span class="lane__switch">{{ on ? t('Til', 'On') : t('Fra', 'Off') }}</span>
           </label>
         </header>
 
         <p class="box__text">
-          Vokal lægger et filter på lyden, der efterligner munden, når man siger a, e, i, o eller u. Så lyder
-          synthen, som om den synger. Det virker bedst på lyde med mange overtoner, som savtak og firkant. På en
-          sinus hører man næsten ingenting.
+          {{
+            t(
+              'Vokal lægger et filter på lyden, der efterligner munden, når man siger a, e, i, o eller u. Så lyder synthen, som om den synger. Det virker bedst på lyde med mange overtoner, som savtak og firkant. På en sinus hører man næsten ingenting.',
+              'Vowel puts a filter on the sound that mimics the mouth saying a, e, i, o or u. It makes the synth sound as if it is singing. It works best on sounds with lots of overtones, like sawtooth and square. On a sine you hear almost nothing.'
+            )
+          }}
         </p>
         <p class="box__text">
-          Du vælger en vokal for hver takt. I koden bliver det <code>.vowel("&lt;a e i o&gt;")</code>: vinkelparenteserne
-          tager én vokal pr. takt. Er alle takter ens, står der bare <code>.vowel("a")</code>.
+          {{ t('Du vælger en vokal for hver takt. I koden bliver det', 'You pick a vowel for each bar. In the code it becomes') }}
+          <code>.vowel("&lt;a e i o&gt;")</code>{{
+            t(': vinkelparenteserne tager én vokal pr. takt. Er alle takter ens, står der bare', ': the angle brackets take one vowel per bar. If all bars are the same, it just says')
+          }}
+          <code>.vowel("a")</code>.
         </p>
 
         <div :class="['lane__rows', { 'lane__rows--off': !on }]">
-          <div v-for="b in props.bars" :key="b" class="lane__row" role="radiogroup" :aria-label="`Vokal i takt ${b}`">
+          <div v-for="b in props.bars" :key="b" class="lane__row" role="radiogroup" :aria-label="t(`Vokal i takt ${b}`, `Vowel in bar ${b}`)">
             <span :class="['lane__num', { 'lane__num--now': on && playing && nowBar === b - 1 }]">{{ b }}</span>
             <button
               v-for="v in vowelNames"
@@ -76,7 +83,7 @@
           </div>
         </div>
 
-        <button type="button" class="box__done" @click="close">Færdig</button>
+        <button type="button" class="box__done" @click="close">{{ t('Færdig', 'Done') }}</button>
       </div>
     </dialog>
   </div>
