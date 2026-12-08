@@ -14,6 +14,10 @@ export interface OscillatorSettings {
   cutoff: number;
   resonance: number;
   gain: number;
+  /* Strudel's own views of the sound */
+  scope: boolean;
+  spectrum: boolean;
+  pianoroll: boolean;
 }
 
 export const defaultOscillator: OscillatorSettings = {
@@ -26,7 +30,10 @@ export const defaultOscillator: OscillatorSettings = {
   filter: 'lpf',
   cutoff: 1200,
   resonance: 6,
-  gain: 0.7
+  gain: 0.7,
+  scope: true,
+  spectrum: false,
+  pianoroll: true
 };
 
 /* The resonance method that belongs to each filter */
@@ -53,8 +60,39 @@ export function codeLines(s: OscillatorSettings): CodeLine[] {
     { key: 'release', method: 'release', arg: round(s.release, 3) },
     { key: 'cutoff', method: s.filter, arg: round(s.cutoff, 0) },
     { key: 'resonance', method: qMethod[s.filter], arg: round(s.resonance, 1) },
-    { key: 'gain', method: 'gain', arg: round(s.gain, 2) }
+    { key: 'gain', method: 'gain', arg: round(s.gain, 2) },
+    /* The inline views from the Strudel REPL, so the code shows the same on strudel.cc */
+    ...viewKeys.filter((k) => s[k]).map((k) => ({ key: k, method: `_${k}`, arg: '' }))
   ];
+}
+
+export const viewKeys = ['scope', 'spectrum', 'pianoroll'] as const;
+export type ViewKey = (typeof viewKeys)[number];
+
+/* The ids Strudel uses for the analyser and for each drawing loop */
+export const ANALYSER_ID = 1;
+export const PIANOROLL_ID = 3;
+
+const ink = '#f2ede0';
+const ink3 = '#9a9486';
+const note = '#6b99ff';
+
+/* What actually runs: the same code, but the views draw on the block's own canvases
+   (window.__blokke) instead of over the whole page */
+export function toRunCode(s: OscillatorSettings): string {
+  const base = toCode({ ...s, scope: false, spectrum: false, pianoroll: false });
+  const extra: string[] = [];
+  if (s.spectrum) {
+    extra.push(`.spectrum({ id: ${ANALYSER_ID}, ctx: window.__blokke.spectrum, color: '${note}', thickness: 2 })`);
+  } else if (s.scope) {
+    extra.push(`.analyze(${ANALYSER_ID})`);
+  }
+  if (s.pianoroll) {
+    extra.push(
+      `.pianoroll({ id: ${PIANOROLL_ID}, ctx: window.__blokke.pianoroll, cycles: 2, playhead: 0.5, active: '${note}', inactive: '${ink3}', playheadColor: '${ink}', fill: 1, fillActive: 1 })`
+    );
+  }
+  return [base, ...extra.map((e) => `  ${e}`)].join('\n');
 }
 
 /* The code Strudel runs is exactly the code on screen */

@@ -1,7 +1,9 @@
 /* One Strudel engine for the page. It is loaded on the first press of play,
    because browsers only allow sound after a click, and Strudel needs window. */
+import { ANALYSER_ID, PIANOROLL_ID } from '~/utils/oscillator';
 
 type StrudelModule = typeof import('@strudel/web');
+type Views = { spectrum: boolean; pianoroll: boolean };
 
 const playing = ref(false);
 const error = ref('');
@@ -25,9 +27,17 @@ async function load() {
   return strudel;
 }
 
-async function run(code: string) {
+/* A drawing loop runs until another loop takes its id, so an empty one ends it */
+function endDrawing(ids: number[]) {
+  const silence = (strudel as unknown as { silence?: { draw?: (fn: () => void, o: { id: number }) => void } })
+    ?.silence;
+  ids.forEach((id) => silence?.draw?.(() => {}, { id }));
+}
+
+async function run(code: string, views: Views) {
   try {
     const s = await load();
+    endDrawing([!views.spectrum && ANALYSER_ID, !views.pianoroll && PIANOROLL_ID].filter((id) => id !== false));
     await s.evaluate(code);
     error.value = '';
   } catch (e) {
@@ -36,20 +46,37 @@ async function run(code: string) {
 }
 
 export function useStrudel() {
-  async function play(code: string) {
+  async function play(code: string, views: Views) {
     playing.value = true;
-    await run(code);
+    await run(code, views);
   }
 
   function stop() {
     playing.value = false;
     strudel?.hush();
+    endDrawing([ANALYSER_ID, PIANOROLL_ID]);
   }
 
   /* While it plays, every change is played at once */
-  async function update(code: string) {
-    if (playing.value) await run(code);
+  async function update(code: string, views: Views) {
+    if (playing.value) await run(code, views);
   }
 
-  return { playing: readonly(playing), error: readonly(error), play, stop, update };
+  /* The live signal, drawn with Strudel's own scope on the block's canvas */
+  function drawScope(ctx: CanvasRenderingContext2D, color: string) {
+    if (!strudel) return false;
+    const analyser = (strudel.analysers as Record<number, AnalyserNode | undefined>)[ANALYSER_ID];
+    if (!analyser) return false;
+    strudel.drawTimeScope(analyser, {
+      ctx,
+      color,
+      thickness: 2 * devicePixelRatio,
+      scale: 0.45,
+      pos: 0.5,
+      id: ANALYSER_ID
+    });
+    return true;
+  }
+
+  return { playing: readonly(playing), error: readonly(error), play, stop, update, drawScope };
 }

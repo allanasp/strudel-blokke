@@ -1,11 +1,12 @@
 <script setup lang="ts">
   /* The first block: an oscillator with waveform, envelope, filter and gain.
      The code beside it is written from the settings, and it is what plays. */
-  import { codeLines, defaultOscillator, toCode, type FilterType, type Waveform } from '~/utils/oscillator';
+  import { codeLines, defaultOscillator, toRunCode, type FilterType, type Waveform } from '~/utils/oscillator';
 
   const settings = reactive({ ...defaultOscillator });
   const lines = computed(() => codeLines(settings));
-  const code = computed(() => toCode(settings));
+  const code = computed(() => toRunCode(settings));
+  const views = computed(() => ({ spectrum: settings.spectrum, pianoroll: settings.pianoroll }));
 
   const { playing, error, play, stop, update } = useStrudel();
 
@@ -13,7 +14,7 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
   watch(code, (now) => {
     clearTimeout(timer);
-    timer = setTimeout(() => update(now), 60);
+    timer = setTimeout(() => update(now, views.value), 60);
   });
 
   onBeforeUnmount(() => {
@@ -21,7 +22,7 @@
     stop();
   });
 
-  const toggle = () => (playing.value ? stop() : play(code.value));
+  const toggle = () => (playing.value ? stop() : play(code.value, views.value));
 
   const waveforms: { value: Waveform; label: string; path: string }[] = [
     { value: 'sine', label: 'Sinus', path: 'M2 12 C6 2, 10 2, 14 12 S22 22, 26 12' },
@@ -35,6 +36,12 @@
     { value: 'hpf', label: 'Højpas' },
     { value: 'bpf', label: 'Båndpas' }
   ];
+
+  const viewOptions = [
+    { value: 'scope', label: 'Scope', hint: 'bølgen' },
+    { value: 'spectrum', label: 'Spektrum', hint: 'frekvenserne' },
+    { value: 'pianoroll', label: 'Pianoroll', hint: 'tonerne' }
+  ] as const;
 
   const reset = () => Object.assign(settings, defaultOscillator);
 </script>
@@ -103,10 +110,27 @@
         <RangeControl v-model="settings.gain" label="Gain" :min="0" :max="1.2" :step="0.01" />
       </fieldset>
 
+      <fieldset class="group">
+        <legend class="group__title">Visning</legend>
+        <div class="seg">
+          <label v-for="v in viewOptions" :key="v.value" class="seg__item">
+            <input v-model="settings[v.value]" class="seg__radio" type="checkbox" />
+            <span class="seg__face">{{ v.label }} <span class="seg__hint">{{ v.hint }}</span></span>
+          </label>
+        </div>
+      </fieldset>
+
       <button type="button" class="block__reset" @click="reset">Nulstil</button>
     </div>
 
     <div class="block__code">
+      <StrudelViews
+        :scope="settings.scope"
+        :spectrum="settings.spectrum"
+        :pianoroll="settings.pianoroll"
+        :playing="playing"
+        :waveform="settings.waveform"
+      />
       <CodeView :lines="lines" />
       <p v-if="error" class="block__error" role="alert">{{ error }}</p>
       <p v-else class="block__hint">
@@ -312,6 +336,16 @@
     font-size: 15px;
     cursor: pointer;
     transition: background-color 120ms var(--ease), border-color 120ms var(--ease), color 120ms var(--ease);
+  }
+
+  .seg__hint {
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+
+  .seg__radio:checked + .seg__face .seg__hint {
+    color: var(--bg);
+    opacity: 0.6;
   }
 
   .seg__face:hover {
