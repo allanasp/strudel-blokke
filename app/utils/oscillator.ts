@@ -8,6 +8,44 @@ export type StepCount = (typeof stepCounts)[number];
 
 /* A rest in the loop */
 export const REST = '~';
+/* A step that holds on the note before it (it is written as @, like note("c@3 eb")) */
+export const HOLD = '_';
+
+/* The notes as mini-notation: a note held over 3 steps becomes c3@3 */
+export function stepsToMini(steps: string[]): string {
+  const parts: { value: string; length: number }[] = [];
+  for (const step of steps) {
+    const last = parts.at(-1);
+    if (step === HOLD && last) last.length++;
+    else parts.push({ value: step === HOLD ? REST : step, length: 1 });
+  }
+  return parts.map((p) => (p.length > 1 ? `${p.value}@${p.length}` : p.value)).join(' ');
+}
+
+/* The first step of the note a step belongs to */
+export function headOf(steps: string[], i: number) {
+  while (i > 0 && steps[i] === HOLD) i--;
+  return i;
+}
+
+/* How many steps the note starting at head lasts, within the loop */
+export function lengthAt(steps: string[], head: number, count: number) {
+  let n = 1;
+  while (head + n < count && steps[head + n] === HOLD) n++;
+  return n;
+}
+
+/* Make the note on this step last length steps; what it no longer covers becomes rests */
+export function setLength(steps: string[], i: number, length: number, count: number) {
+  const head = headOf(steps, i);
+  const old = lengthAt(steps, head, count);
+  for (let k = 1; k < Math.max(old, length); k++) {
+    const j = head + k;
+    if (j >= count) break;
+    steps[j] = k < length ? HOLD : REST;
+  }
+  return head;
+}
 
 export interface OscillatorSettings {
   /* Always 16 steps; the loop plays the first stepCount of them */
@@ -18,6 +56,8 @@ export interface OscillatorSettings {
   decay: number;
   sustain: number;
   release: number;
+  /* How much of its steps a note fills: 1 is all of it, 0.5 half */
+  clip: number;
   filter: FilterType;
   cutoff: number;
   resonance: number;
@@ -29,13 +69,14 @@ export interface OscillatorSettings {
 }
 
 export const defaultOscillator: OscillatorSettings = {
-  steps: ['c3', 'd#3', 'g3', 'a#2', 'c3', 'd#3', 'g3', 'a#2', 'c3', 'd#3', 'g3', 'c4', 'a#3', 'g3', 'd#3', 'a#2'],
+  steps: ['c3', '_', 'd#3', 'g3', 'a#2', '_', '_', '~', 'c3', 'd#3', 'g3', 'c4', 'a#3', 'g3', 'd#3', 'a#2'],
   stepCount: 8,
   waveform: 'sawtooth',
   attack: 0.01,
   decay: 0.2,
   sustain: 0.4,
   release: 0.3,
+  clip: 1,
   filter: 'lpf',
   cutoff: 1200,
   resonance: 6,
@@ -67,12 +108,13 @@ const round = (value: number, digits: number) => Number(value.toFixed(digits)).t
 
 export function codeLines(s: OscillatorSettings): CodeLine[] {
   return [
-    { key: 'steps', method: 'note', arg: JSON.stringify(s.steps.slice(0, s.stepCount).join(' ')) },
+    { key: 'steps', method: 'note', arg: JSON.stringify(stepsToMini(s.steps.slice(0, s.stepCount))) },
     { key: 'waveform', method: 's', arg: JSON.stringify(s.waveform) },
     { key: 'attack', method: 'attack', arg: round(s.attack, 3) },
     { key: 'decay', method: 'decay', arg: round(s.decay, 3) },
     { key: 'sustain', method: 'sustain', arg: round(s.sustain, 2) },
     { key: 'release', method: 'release', arg: round(s.release, 3) },
+    { key: 'clip', method: 'clip', arg: round(s.clip, 2) },
     { key: 'cutoff', method: s.filter, arg: round(s.cutoff, 0) },
     { key: 'resonance', method: qMethod[s.filter], arg: round(s.resonance, 1) },
     { key: 'gain', method: 'gain', arg: round(s.gain, 2) },

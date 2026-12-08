@@ -2,7 +2,7 @@
   /* The loop's notes: 4, 8 or 16 steps, filled in with the piano below them.
      The computer keyboard plays the piano: A S D F … are the white keys, W E T Y U O P
      the black ones, Z and X change octave. A played note lands on the chosen step. */
-  import { REST, stepCounts, type StepCount } from '~/utils/oscillator';
+  import { HOLD, REST, headOf, lengthAt, setLength, stepCounts, type StepCount } from '~/utils/oscillator';
   import {
     MAX_OCTAVE,
     MIN_OCTAVE,
@@ -24,7 +24,16 @@
   const pressed = reactive(new Set<number>());
 
   const visibleSteps = computed(() => props.steps.slice(0, stepCount.value));
-  const selectedMidi = computed(() => noteToMidi(props.steps[selected.value] ?? ''));
+  const selectedHead = computed(() => headOf(props.steps, selected.value));
+  const selectedMidi = computed(() => noteToMidi(props.steps[selectedHead.value] ?? ''));
+  const selectedLength = computed(() => lengthAt(props.steps, selectedHead.value, stepCount.value));
+  const lengths = [1, 2, 3, 4] as const;
+
+  /* How a step reads: a note, a rest, or a held note carried on from the left */
+  const stepText = (step: string) => (step === REST ? '–' : step === HOLD ? '' : prettyNote(step));
+  const stepLabel = (step: string, i: number) =>
+    `Trin ${i + 1}: ${step === REST ? 'pause' : step === HOLD ? 'holder tonen før' : prettyNote(step)}`;
+  const isLong = (i: number) => props.steps[i] !== HOLD && i + 1 < stepCount.value && props.steps[i + 1] === HOLD;
 
   /* A smaller loop must not leave the chosen step outside it */
   watch(stepCount, (n) => {
@@ -35,16 +44,25 @@
 
   function playKey(offset: number) {
     const midi = midiFor(offset);
-    props.steps[selected.value] = midiToNote(midi);
-    selected.value = (selected.value + 1) % stepCount.value;
+    const i = selected.value;
+    props.steps[i] = midiToNote(midi);
+    /* Jump past the steps this note holds, to the next free step */
+    selected.value = (i + lengthAt(props.steps, i, stepCount.value)) % stepCount.value;
     preview(midi, props.sound);
     pressed.add(offset);
     setTimeout(() => pressed.delete(offset), 160);
   }
 
   function rest() {
-    props.steps[selected.value] = REST;
-    selected.value = (selected.value + 1) % stepCount.value;
+    const i = selected.value;
+    if (props.steps[i] !== HOLD) setLength(props.steps, i, 1, stepCount.value);
+    props.steps[i] = REST;
+    selected.value = (i + 1) % stepCount.value;
+  }
+
+  /* The note on the chosen step lasts this many steps: c3@3 in the code */
+  function lengthen(length: number) {
+    selected.value = setLength(props.steps, selected.value, length, stepCount.value);
   }
 
   const shiftOctave = (by: number) => {
@@ -81,6 +99,9 @@
     } else if (e.code === 'Backspace' || e.code === 'Delete') {
       e.preventDefault();
       rest();
+    } else if (/^Digit[1-4]$/.test(e.code)) {
+      e.preventDefault();
+      lengthen(Number(e.code.slice(5)));
     } else if (e.code === 'ArrowLeft') {
       e.preventDefault();
       move(-1);
@@ -145,14 +166,16 @@
               'step--selected': i === selected,
               'step--now': playing && i === now,
               'step--rest': step === REST,
+              'step--hold': step === HOLD,
+              'step--long': isLong(i),
               'step--beat': i % 4 === 0
             }
           ]"
-          :aria-label="`Trin ${i + 1}: ${step === REST ? 'pause' : prettyNote(step)}`"
+          :aria-label="stepLabel(step, i)"
           :aria-current="i === selected ? 'step' : undefined"
           @click="selected = i"
         >
-          {{ step === REST ? '–' : prettyNote(step) }}
+          {{ stepText(step) }}
         </button>
       </li>
     </ol>
@@ -192,13 +215,28 @@
           + <kbd>X</kbd>
         </button>
       </div>
+      <div class="lengths" role="radiogroup" aria-label="Længde på den valgte tone, i trin">
+        <span class="lengths__label">Længde</span>
+        <button
+          v-for="n in lengths"
+          :key="n"
+          type="button"
+          role="radio"
+          class="tool"
+          :aria-checked="selectedLength === n"
+          :disabled="selectedHead + n > stepCount"
+          @click="lengthen(n)"
+        >
+          <kbd>{{ n }}</kbd>
+        </button>
+      </div>
       <button type="button" class="tool" @click="rest">Pause <kbd>⌫</kbd></button>
     </div>
 
     <p class="seq__hint">
       Vælg et trin, og spil en tone. Tasterne <kbd>A</kbd>–<kbd>Æ</kbd> er de hvide tangenter,
       <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd> de sorte.
-      <kbd>←</kbd> <kbd>→</kbd> flytter trinnet.
+      <kbd>1</kbd>–<kbd>4</kbd> holder tonen over flere trin. <kbd>←</kbd> <kbd>→</kbd> flytter trinnet.
     </p>
   </div>
 </template>
@@ -256,6 +294,33 @@
     color: var(--ink);
   }
 
+  .lengths {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .lengths__label {
+    color: var(--ink-3);
+    font-size: 15px;
+  }
+
+  .lengths .tool {
+    min-width: 36px;
+    padding: 0 6px;
+  }
+
+  .tool[aria-checked='true'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--bg);
+  }
+
+  .tool[aria-checked='true'] kbd {
+    color: inherit;
+    border-color: rgb(10 10 9 / 0.3);
+  }
+
   .seq__count[aria-checked='true'] {
     background: var(--ink);
     border-color: var(--ink);
@@ -308,6 +373,27 @@
 
   .step--rest {
     color: var(--ink-3);
+  }
+
+  /* A held step joins the note before it into one long bar */
+  .step--long {
+    background: rgb(242 237 224 / 0.1);
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .step--hold {
+    position: relative;
+    margin-left: -7px;
+    width: calc(100% + 7px);
+    border-left: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    background: rgb(242 237 224 / 0.1);
+  }
+
+  .step--hold.step--long {
+    border-radius: 0;
   }
 
   .step--now {

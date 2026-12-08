@@ -105,6 +105,7 @@
           <RangeControl v-model="settings.decay" label="Decay" :min="0" :max="1.5" :step="0.01" unit="s" />
           <RangeControl v-model="settings.sustain" label="Sustain" :min="0" :max="1" :step="0.01" />
           <RangeControl v-model="settings.release" label="Release" :min="0" :max="2" :step="0.01" unit="s" />
+          <RangeControl v-model="settings.clip" label="Tonelængde (clip)" :min="0.05" :max="1" :step="0.05" />
         </div>
       </fieldset>
 
