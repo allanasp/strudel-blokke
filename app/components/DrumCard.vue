@@ -132,6 +132,13 @@
         <div v-for="(kind, row) in drumKinds" :key="kind" class="pads__row" role="row">
           <span class="pads__name" role="rowheader">
             {{ drumNames[kind] }} <code class="pads__code">{{ kind }}</code>
+            <span
+              v-if="kind === 'bd' && sidechain"
+              class="pads__duck"
+              title="Med sidechain er stortrommen sit eget mønster, stortromme:, der trykker de pumpende lyde ned"
+            >
+              sidechain
+            </span>
           </span>
           <span v-for="col in d.stepCount" :key="col" class="pads__cell" role="gridcell">
             <button
@@ -188,7 +195,8 @@
             <RangeControl v-model="d.duckAttack" label="Tilbage igen (duckattack)" :min="0.01" :max="0.5" :step="0.01" unit="s" />
           </div>
           <p class="card__note">
-            Stortrommen er sit eget mønster, <code>stortromme:</code>, så den alene trykker de pumpende lyde ned.
+            Stortrommen, rækken markeret <b>sidechain</b> ovenfor, står i koden som sit eget mønster,
+            <code>stortromme:</code>, så den alene trykker de pumpende lyde ned.
           </p>
         </template>
         <p v-else class="card__note">
@@ -362,16 +370,30 @@
     gap: 4px;
   }
 
+  /* The name, its code, and the sidechain mark under them when there is no room */
   .pads__name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 6px;
     color: var(--ink-2);
     font-size: 15px;
-    white-space: nowrap;
   }
 
   .pads__code {
     color: var(--ink-3);
     font-family: ui-monospace, 'SF Mono', Menlo, monospace;
     font-size: 12px;
+  }
+
+  /* The kick that pumps the sound is its own pattern in the code, stortromme: */
+  .pads__duck {
+    padding: 0 6px;
+    border: 1px solid var(--note);
+    border-radius: 999px;
+    color: var(--note);
+    font-size: 12px;
+    line-height: 1.5;
   }
 
   .pads__cell {
