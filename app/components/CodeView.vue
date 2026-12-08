@@ -25,8 +25,7 @@
       v-for="(line, i) in props.lines"
       :key="`${line.key}-${flashes[line.key] ?? 0}`"
       :class="['code__line', { 'code__line--changed': flashes[line.key] }]"
-    ><template v-if="i === 0"><span class="code__method">{{ line.method }}</span>(<span class="code__arg">{{ line.arg }}</span>)</template><template v-else>  .<span class="code__method">{{ line.method }}</span>(<span class="code__arg">{{ line.arg }}</span>)</template>
-</span></code></pre>
+    ><template v-if="i === 0"><span class="code__method">{{ line.method }}</span>(<span class="code__arg">{{ line.arg }}</span>)</template><template v-else>  .<span class="code__method">{{ line.method }}</span>(<span class="code__arg">{{ line.arg }}</span>)</template></span></code></pre>
   </figure>
 </template>
 
