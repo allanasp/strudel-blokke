@@ -2,7 +2,8 @@
   /* The loop's notes: 1, 2 or 4 bars of 4, 8 or 16 steps, filled in with the piano below.
      The computer keyboard plays the piano: A S D F … are the white keys, W E T Y U O P
      the black ones, Z and X change octave. A played note lands on the chosen step.
-     Keys pressed together, or with Shift, make a chord on one step. */
+     Keys pressed together, or with Shift, make a chord on one step. A step can be split
+     into 2–4 parts that share its time, [e3 g3] in the code; each part takes its own note. */
   import {
     HOLD,
     REST,
@@ -10,9 +11,14 @@
     chordOf,
     emptyBar,
     headOf,
+    isSplit,
     lengthAt,
     notesIn,
+    partsOf,
     setLength,
+    setPart,
+    splitCounts,
+    splitStep,
     stepCounts,
     type BarCount,
     type StepCount
@@ -35,8 +41,8 @@
 
   const { playing, preview, currentStep } = useStrudel();
 
-  /* The chosen step: which bar, and which step in it */
-  const sel = reactive({ bar: 0, step: 0 });
+  /* The chosen step: which bar, which step in it, and which part of a split step */
+  const sel = reactive({ bar: 0, step: 0, sub: 0 });
   const octave = ref(3);
   /* The piano starts folded away; the computer keys play it all the same */
   const pianoOpen = ref(false);
@@ -44,23 +50,26 @@
 
   const selBar = computed(() => props.grid[sel.bar]!);
   const selHead = computed(() => headOf(selBar.value, sel.step));
-  const selNotes = computed(() => notesIn(selBar.value[selHead.value] ?? REST));
+  const selParts = computed(() => partsOf(selBar.value[selHead.value] ?? REST));
+  const selNotes = computed(() => notesIn(selParts.value[Math.min(sel.sub, selParts.value.length - 1)] ?? REST));
   const selMidis = computed(() => new Set(selNotes.value.map((n) => noteToMidi(n))));
   const selLength = computed(() => lengthAt(selBar.value, selHead.value, stepCount.value));
   const lengths = [1, 2, 3, 4] as const;
 
   /* How a step reads: notes stacked low to high, a rest, or a held note carried on */
   const stepNotes = (step: string) => notesIn(step).map(prettyNote).reverse();
-  const stepLabel = (step: string, bar: number, i: number) =>
-    `Takt ${bar + 1}, trin ${i + 1}: ${
-      step === REST ? 'pause' : step === HOLD ? 'holder tonen før' : notesIn(step).map(prettyNote).join(' ')
-    }`;
+  const valueLabel = (value: string) =>
+    value === REST ? 'pause' : value === HOLD ? 'holder tonen før' : notesIn(value).map(prettyNote).join(' ');
+  const stepLabel = (step: string, bar: number, i: number) => `Takt ${bar + 1}, trin ${i + 1}: ${valueLabel(step)}`;
+  const partLabel = (part: string, bar: number, i: number, k: number, n: number) =>
+    `Takt ${bar + 1}, trin ${i + 1}, del ${k + 1} af ${n}: ${valueLabel(part)}`;
+  const choose = (bar: number, step: number, sub = 0) => Object.assign(sel, { bar, step, sub });
   const isLong = (bar: string[], i: number) => bar[i] !== HOLD && i + 1 < stepCount.value && bar[i + 1] === HOLD;
 
   /* A smaller loop must not leave the chosen step outside it */
   watch([stepCount, bars], () => {
-    if (sel.step >= stepCount.value) sel.step = 0;
-    if (sel.bar >= bars.value) sel.bar = 0;
+    if (sel.step >= stepCount.value) choose(sel.bar, 0);
+    if (sel.bar >= bars.value) choose(0, sel.step);
   });
 
   /* New bars start as copies of the ones before, so the loop goes on as it was */
@@ -76,12 +85,28 @@
   function advance(by: number) {
     const total = bars.value * stepCount.value;
     const flat = (sel.bar * stepCount.value + sel.step + by + total) % total;
-    sel.bar = Math.floor(flat / stepCount.value);
-    sel.step = flat % stepCount.value;
+    choose(Math.floor(flat / stepCount.value), flat % stepCount.value);
+  }
+
+  /* One move left or right: through the parts of a split step first */
+  function nudge(dir: 1 | -1) {
+    const parts = partsOf(selBar.value[sel.step]!).length;
+    if (sel.sub + dir >= 0 && sel.sub + dir < parts) {
+      sel.sub += dir;
+      return;
+    }
+    advance(dir);
+    if (dir < 0) sel.sub = partsOf(selBar.value[sel.step]!).length - 1;
+  }
+
+  /* After a note or rest goes into a part, the next part is chosen, then the next step */
+  function onward(bar: string[], step: number) {
+    if (isSplit(bar[step]!) && sel.sub + 1 < partsOf(bar[step]!).length) sel.sub++;
+    else advance(lengthAt(bar, step, stepCount.value));
   }
 
   /* The step a chord is being played into, while its keys are held down */
-  let chordTarget: { bar: number; step: number } | null = null;
+  let chordTarget: { bar: number; step: number; sub: number } | null = null;
   const held = new Set<string>();
 
   function playKey(offset: number, addToChord: boolean) {
@@ -92,27 +117,39 @@
     setTimeout(() => pressed.delete(offset), 160);
 
     if (chordTarget || addToChord) {
-      const at = chordTarget ?? { bar: sel.bar, step: selHead.value };
+      const at = chordTarget ?? { bar: sel.bar, step: selHead.value, sub: sel.sub };
       const bar = props.grid[at.bar]!;
-      const notes = notesIn(bar[at.step]!);
+      const notes = notesIn(partsOf(bar[at.step]!)[at.sub] ?? REST);
       /* Shift on a note that is already there takes it out again */
       const next = addToChord && !chordTarget && notes.includes(note) ? notes.filter((n) => n !== note) : [...notes, note];
-      bar[at.step] = chordOf(next);
+      bar[at.step] = setPart(bar[at.step]!, at.sub, chordOf(next));
       return;
     }
 
     const bar = props.grid[sel.bar]!;
-    bar[sel.step] = note;
-    chordTarget = { bar: sel.bar, step: sel.step };
-    /* Jump past the steps this note holds, to the next free step */
-    advance(lengthAt(bar, sel.step, stepCount.value));
+    bar[sel.step] = setPart(bar[sel.step]!, sel.sub, note);
+    chordTarget = { bar: sel.bar, step: sel.step, sub: sel.sub };
+    /* Jump past the steps this note holds, to the next free step or part */
+    onward(bar, sel.step);
   }
 
   function rest() {
     const bar = selBar.value;
+    if (isSplit(bar[sel.step]!)) {
+      bar[sel.step] = setPart(bar[sel.step]!, sel.sub, REST);
+      onward(bar, sel.step);
+      return;
+    }
     if (bar[sel.step] !== HOLD) setLength(bar, sel.step, 1, stepCount.value);
     bar[sel.step] = REST;
     advance(1);
+  }
+
+  /* Split the chosen step into n parts that share its time, or join it back into one */
+  function split(n: number) {
+    const head = selHead.value;
+    selBar.value[head] = splitStep(selBar.value[head]!, n);
+    choose(sel.bar, head, Math.min(sel.sub, n - 1));
   }
 
   /* The note on the chosen step lasts this many steps: c3@3 in the code */
@@ -122,7 +159,7 @@
 
   function clearBar() {
     props.grid[sel.bar] = emptyBar();
-    sel.step = 0;
+    choose(sel.bar, 0);
   }
 
   const shiftOctave = (by: number) => {
@@ -164,10 +201,12 @@
       rest();
     } else if (/^Digit[1-4]$/.test(e.code)) {
       e.preventDefault();
-      lengthen(Number(e.code.slice(5)));
+      /* Shift and a number splits the step; a number alone sets how long the note lasts */
+      if (e.shiftKey) split(Number(e.code.slice(5)));
+      else lengthen(Number(e.code.slice(5)));
     } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       e.preventDefault();
-      advance(e.code === 'ArrowLeft' ? -1 : 1);
+      nudge(e.code === 'ArrowLeft' ? -1 : 1);
     } else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
       e.preventDefault();
       advance((e.code === 'ArrowUp' ? -1 : 1) * stepCount.value);
@@ -253,7 +292,44 @@
         <span v-if="bars > 1" :class="['bar__num', { 'bar__num--now': playing && now.bar === b }]">{{ b + 1 }}</span>
         <ol :class="['steps', `steps--${stepCount}`]" :aria-label="`Takt ${b + 1}`">
           <li v-for="(step, i) in bar.slice(0, stepCount)" :key="i">
+            <!-- A split step: its parts side by side, each chosen on its own -->
+            <div
+              v-if="isSplit(step)"
+              :class="[
+                'step',
+                'step--split',
+                {
+                  'step--now': playing && b === now.bar && i === now.step,
+                  'step--long': isLong(bar, i),
+                  'step--beat': i % 4 === 0,
+                  'step--within': b === sel.bar && i === sel.step
+                }
+              ]"
+              role="group"
+              :aria-label="`Takt ${b + 1}, trin ${i + 1}, delt i ${partsOf(step).length}`"
+            >
+              <button
+                v-for="(part, k) in partsOf(step)"
+                :key="k"
+                type="button"
+                :class="[
+                  'part',
+                  {
+                    'part--selected': b === sel.bar && i === sel.step && k === sel.sub,
+                    'part--rest': part === REST,
+                    'part--chord': notesIn(part).length > 1
+                  }
+                ]"
+                :aria-label="partLabel(part, b, i, k, partsOf(step).length)"
+                :aria-current="b === sel.bar && i === sel.step && k === sel.sub ? 'step' : undefined"
+                @click="choose(b, i, k)"
+              >
+                <template v-if="part === REST">–</template>
+                <span v-for="n in stepNotes(part)" v-else :key="n" class="step__note">{{ n }}</span>
+              </button>
+            </div>
             <button
+              v-else
               type="button"
               :class="[
                 'step',
@@ -269,7 +345,7 @@
               ]"
               :aria-label="stepLabel(step, b, i)"
               :aria-current="b === sel.bar && i === sel.step ? 'step' : undefined"
-              @click="Object.assign(sel, { bar: b, step: i })"
+              @click="choose(b, i)"
             >
               <template v-if="step === REST">–</template>
               <span v-for="n in stepNotes(step)" v-else :key="n" class="step__note">{{ n }}</span>
@@ -293,6 +369,21 @@
           @click="lengthen(n)"
         >
           <kbd>{{ n }}</kbd>
+        </button>
+      </div>
+      <div class="lengths" role="radiogroup" aria-label="Del det valgte trin i så mange dele">
+        <span class="lengths__label">Del</span>
+        <button
+          v-for="n in splitCounts"
+          :key="n"
+          type="button"
+          role="radio"
+          class="tool"
+          :aria-checked="selParts.length === n"
+          :title="n === 1 ? 'Ét trin, ikke delt' : `Del trinnet i ${n}: [${Array(n).fill('·').join(' ')}]`"
+          @click="split(n)"
+        >
+          {{ n === 1 ? '–' : n }}
         </button>
       </div>
       <div class="seq__group">
@@ -359,7 +450,8 @@
           Vælg et trin, og spil en tone. <kbd>A</kbd>–<kbd>Æ</kbd> er de hvide tangenter,
           <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd> de sorte.
           Tryk flere taster på én gang, eller hold <kbd>Shift</kbd>, for at lave en akkord.
-          <kbd>1</kbd>–<kbd>4</kbd> holder tonen over flere trin. Pilene flytter trinnet og takten.
+          <kbd>1</kbd>–<kbd>4</kbd> holder tonen over flere trin, og <kbd>Shift</kbd> + <kbd>2</kbd>–<kbd>4</kbd>
+          deler trinnet, så flere toner deler dets tid: <code>[e3 g3]</code>. Pilene flytter trinnet og takten.
         </p>
       </div>
     </section>
@@ -576,6 +668,54 @@
     background: rgb(107 153 255 / 0.3);
   }
 
+  /* A split step holds its parts side by side; each part is chosen and filled on its own */
+  .step--split {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 2px;
+    padding: 2px;
+    cursor: default;
+  }
+
+  .step--within {
+    border-color: rgb(107 153 255 / 0.6);
+  }
+
+  .part {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: rgb(242 237 224 / 0.06);
+    color: var(--ink);
+    font: inherit;
+    font-size: 11px;
+    line-height: 1.1;
+    cursor: pointer;
+  }
+
+  .part--rest {
+    color: var(--ink-3);
+  }
+
+  .part--chord {
+    font-size: 9px;
+  }
+
+  .part--selected {
+    box-shadow: inset 0 0 0 2px var(--note);
+  }
+
+  .part:focus-visible {
+    outline: 2px solid var(--note);
+    outline-offset: 1px;
+  }
+
   .step--selected {
     border-color: var(--note);
     box-shadow: 0 0 0 1px var(--note);
@@ -759,6 +899,12 @@
   .seq__count[aria-checked='true'] kbd,
   .key--white kbd {
     color: inherit;
+  }
+
+  .seq__hint code {
+    color: var(--ink-2);
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 13px;
   }
 
   .seq__hint {

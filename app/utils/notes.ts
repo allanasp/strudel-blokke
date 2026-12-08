@@ -2,7 +2,8 @@
 
    The loop is up to 4 bars (one bar is one Strudel cycle) of up to 16 steps.
    A step holds a note (c3), a chord (c3,g3,e4), a rest (~) or a hold (_),
-   which carries on the note before it. */
+   which carries on the note before it. A step can also be split into 2–4 parts that
+   share its time, kept as e3|g3 and written [e3 g3]; a part is a note, a chord or a rest. */
 import { noteToMidi } from './piano';
 
 export const REST = '~';
@@ -17,8 +18,31 @@ export type BarCount = (typeof barCounts)[number];
 export const MAX_BARS = 4;
 export const MAX_STEPS = 16;
 
-/* The notes in a step; empty for a rest or a hold */
-export const notesIn = (step: string) => (step === REST || step === HOLD ? [] : step.split(','));
+export const SPLIT = '|';
+export const splitCounts = [1, 2, 3, 4] as const;
+
+/* The parts of a step: one for a step that is not split */
+export const partsOf = (step: string) => step.split(SPLIT);
+export const isSplit = (step: string) => step.includes(SPLIT);
+
+/* The notes in a step, in all its parts; empty for a rest or a hold */
+export const notesIn = (step: string) =>
+  step === HOLD ? [] : step.split(/[,|]/).filter((n) => n !== REST && n !== HOLD && n !== '');
+
+/* Split a step into n parts, or join it back into one. What it played stays on the first part */
+export function splitStep(step: string, n: number): string {
+  const parts = step === HOLD ? [REST] : partsOf(step);
+  if (n <= 1) return parts.find((p) => p !== REST) ?? REST;
+  return Array.from({ length: n }, (_, i) => parts[i] ?? REST).join(SPLIT);
+}
+
+/* Put a value into one part of a step */
+export function setPart(step: string, part: number, value: string): string {
+  if (!isSplit(step)) return value;
+  const parts = partsOf(step);
+  parts[part] = value;
+  return parts.join(SPLIT);
+}
 
 /* A chord is kept low to high, so the same chord is always written the same way */
 export function chordOf(notes: string[]) {
@@ -26,8 +50,10 @@ export function chordOf(notes: string[]) {
   return [...new Set(notes)].sort((a, b) => (noteToMidi(a) ?? 0) - (noteToMidi(b) ?? 0)).join(',');
 }
 
-/* One step as Strudel writes it: a chord goes in brackets, [c3,g3,e4] */
-const token = (step: string) => (step.includes(',') ? `[${step}]` : step);
+/* One step as Strudel writes it: a chord goes in brackets, [c3,g3,e4],
+   and so does a split step, whose parts share its time: [e3 g3] */
+const chordToken = (value: string) => (value.includes(',') ? `[${value}]` : value);
+const token = (step: string) => (isSplit(step) ? `[${partsOf(step).map(chordToken).join(' ')}]` : chordToken(step));
 
 /* A bar's steps, with held notes written as @: c3 held over 3 steps is c3@3.
    A bar that is one note or chord all the way through is just that note. */
@@ -48,7 +74,7 @@ function plainMini(steps: string[]): { text: string; single: boolean } {
 /* A bar that repeats itself is written once with *: c2 c3 c2 c3 … is [c2 c3]*4 */
 export function barToMini(steps: string[]): { text: string; single: boolean } {
   const n = steps.length;
-  if (steps.every((s) => s === REST)) return { text: REST, single: true };
+  if (steps.every((s) => partsOf(s).every((p) => p === REST))) return { text: REST, single: true };
   for (let p = 1; p < n; p++) {
     if (n % p !== 0 || steps[0] === HOLD) continue;
     if (!steps.every((s, i) => s === steps[i % p])) continue;
