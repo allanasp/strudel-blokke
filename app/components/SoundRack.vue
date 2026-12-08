@@ -3,7 +3,7 @@
      them what they make together: play and stop, the tempo, the mixed views, and the code. */
   import { newOscillator, type OscillatorSettings } from '~/utils/oscillator';
   import { DRUM_ANALYSER_ID, MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, programCode, programLines } from '~/utils/program';
-  import { newDrums, type DrumSettings } from '~/utils/drums';
+  import { drumKinds, newDrums, type DrumSettings } from '~/utils/drums';
   import { oscillatorsOf, presets, type Preset } from '~/utils/presets';
 
   const MAX_OSCILLATORS = 4;
@@ -23,6 +23,16 @@
     drums.value = newDrums();
     drumsOpen.value = true;
   }
+
+  /* With drums on the rack, the button opens the card at the drums you can add */
+  async function addDrum() {
+    drumsOpen.value = true;
+    await nextTick();
+    const first = document.querySelector<HTMLButtonElement>('.pads__add');
+    first?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    first?.focus({ preventScroll: true });
+  }
+  const canAddDrum = computed(() => !!drums.value && drums.value.kinds.length < drumKinds.length);
 
   /* The tempo of the whole rack, in beats per minute, and how many beats make a bar */
   const bpm = ref(120);
@@ -181,6 +191,13 @@
           </svg>
           Tilføj oscillator
           <span class="rack__add-hint">så spiller de samtidig</span>
+        </button>
+        <button v-if="canAddDrum" type="button" class="rack__add" @click="addDrum">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          Tilføj tromme
+          <span class="rack__add-hint">tammer, kant, bækken</span>
         </button>
         <button v-if="!drums" type="button" class="rack__add" @click="addDrums">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
