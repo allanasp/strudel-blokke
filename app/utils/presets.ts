@@ -112,5 +112,51 @@ export const presets: Preset[] = [
         views: { scope: false, spectrum: false, pianoroll: true }
       }
     ]
+  },
+  {
+    id: 'gymnopedie-1',
+    title: 'Gymnopédie nr. 1',
+    by: 'Erik Satie',
+    about:
+      'Takt 5 til 8 af Gymnopédie nr. 1 (1888), i 3/4, hvor melodien kommer ind. Bassen skifter mellem G og D på første slag, akkorderne Gmaj7 og Dmaj7 ligger på andet og tredje, og melodien svæver ovenover. Lent et douloureux: langsomt og smertefuldt.',
+    /* A quarter note at about 69: one bar of three beats every 2.6 seconds */
+    bpm: 92,
+    oscillators: [
+      {
+        name: 'Bas',
+        ...soft,
+        waveform: 'sine',
+        cutoff: 900,
+        release: 2,
+        gain: 0.8,
+        bars: 4,
+        stepCount: 3,
+        score: ['g2 _ _', 'd2 _ _', 'g2 _ _', 'd2 _ _'],
+        views: { scope: true, spectrum: false, pianoroll: false }
+      },
+      {
+        name: 'Akkorder',
+        ...soft,
+        gain: 0.4,
+        cutoff: 1400,
+        bars: 4,
+        stepCount: 3,
+        score: ['~ b3,d4,f#4 _', '~ a3,c#4,f#4 _', '~ b3,d4,f#4 _', '~ a3,c#4,f#4 _'],
+        views: { scope: false, spectrum: false, pianoroll: true }
+      },
+      {
+        name: 'Melodi',
+        ...soft,
+        waveform: 'sine',
+        attack: 0.04,
+        sustain: 0.6,
+        cutoff: 3000,
+        gain: 0.65,
+        bars: 4,
+        stepCount: 3,
+        score: ['~ f#5 a5', 'g5 f#5 c#5', 'b4 c#5 d5', 'a4 _ _'],
+        views: { scope: false, spectrum: false, pianoroll: true }
+      }
+    ]
   }
 ];

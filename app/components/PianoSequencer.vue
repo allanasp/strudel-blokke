@@ -614,6 +614,9 @@
   .steps--4 {
     --cols: 4;
   }
+  .steps--3 {
+    --cols: 3;
+  }
   .steps--6 {
     --cols: 6;
   }

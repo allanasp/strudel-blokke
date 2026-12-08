@@ -9,8 +9,8 @@ import { noteToMidi } from './piano';
 export const REST = '~';
 export const HOLD = '_';
 
-/* 4, 8 and 16 count in fours; 6, 9 and 12 in threes, for 6/8, 9/8 and 12/8 */
-export const stepCounts = [4, 6, 8, 9, 12, 16] as const;
+/* 4, 8 and 16 count in fours; 3, 6, 9 and 12 in threes, for 3/4, 6/8, 9/8 and 12/8 */
+export const stepCounts = [3, 4, 6, 8, 9, 12, 16] as const;
 export type StepCount = (typeof stepCounts)[number];
 
 /* How many steps make one beat: three in 6, 9 and 12, four otherwise */
