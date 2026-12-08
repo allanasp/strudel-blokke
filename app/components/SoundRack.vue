@@ -8,14 +8,16 @@
 
   const MAX_OSCILLATORS = 4;
 
-  let nextId = 1;
-  const oscillators = reactive<OscillatorSettings[]>([newOscillator(nextId++, 0)]);
+  /* The page opens on the first song, Start */
+  const first = oscillatorsOf(presets[0]!, 1);
+  let nextId = 1 + first.length;
+  const oscillators = reactive<OscillatorSettings[]>(first);
   const openCards = reactive<Record<number, boolean>>({ 1: true });
   /* The open card the computer keys play */
   const activeId = ref(1);
 
   /* The drum machine, one at most; a song without drums has none */
-  const drums = ref<DrumSettings | null>(newDrums());
+  const drums = ref<DrumSettings | null>(presets[0]!.drums ? newDrums() : null);
   const drumsOpen = ref(true);
   function addDrums() {
     drums.value = newDrums();
@@ -30,8 +32,10 @@
   };
 
   const tempo = computed(() => ({ bpm: bpm.value, beats: beats.value }));
-  const lines = computed(() => programLines(oscillators, tempo.value, drums.value));
-  const code = computed(() => programCode(oscillators, tempo.value, drums.value));
+  /* The kick pushes down the oscillators set to pump with it */
+  const sidechain = computed(() => oscillators.some((o) => o.sidechain && !o.muted));
+  const lines = computed(() => programLines(oscillators, tempo.value, drums.value, sidechain.value));
+  const code = computed(() => programCode(oscillators, tempo.value, drums.value, sidechain.value));
   const drawn = computed(() => drawIds(oscillators));
   /* The mixed scope adds up the oscillators that play */
   const mixAnalysers = computed(() => [
@@ -156,7 +160,14 @@
         @remove="remove(osc.id)"
       />
 
-      <DrumCard v-if="drums" v-model:open="drumsOpen" :settings="drums" :playing="playing" @remove="drums = null" />
+      <DrumCard
+        v-if="drums"
+        v-model:open="drumsOpen"
+        :settings="drums"
+        :playing="playing"
+        :sidechain="sidechain"
+        @remove="drums = null"
+      />
 
       <div class="rack__adds">
         <button

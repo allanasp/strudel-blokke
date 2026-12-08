@@ -16,7 +16,7 @@
   } from '~/utils/drums';
   import { DRUM_ANALYSER_ID } from '~/utils/program';
 
-  const props = defineProps<{ settings: DrumSettings; playing: boolean }>();
+  const props = defineProps<{ settings: DrumSettings; playing: boolean; sidechain: boolean }>();
   const emit = defineEmits<{ remove: [] }>();
   const open = defineModel<boolean>('open', { required: true });
 
@@ -80,7 +80,8 @@
   );
 
   const clear = () => (d.rows = emptyRows());
-  const reset = () => Object.assign(d, newDrums(), { muted: d.muted, scope: d.scope });
+  const reset = () =>
+    Object.assign(d, newDrums(), { muted: d.muted, scope: d.scope, duckDepth: d.duckDepth, duckAttack: d.duckAttack });
 </script>
 
 <template>
@@ -177,6 +178,22 @@
       <fieldset class="group">
         <legend class="group__title">Styrke</legend>
         <RangeControl v-model="d.gain" label="Gain" :min="0" :max="1.2" :step="0.01" />
+      </fieldset>
+
+      <fieldset class="group">
+        <legend class="group__title">Sidechain</legend>
+        <template v-if="sidechain">
+          <div class="grid">
+            <RangeControl v-model="d.duckDepth" label="Dybde (duckdepth)" :min="0" :max="1" :step="0.05" />
+            <RangeControl v-model="d.duckAttack" label="Tilbage igen (duckattack)" :min="0.01" :max="0.5" :step="0.01" unit="s" />
+          </div>
+          <p class="card__note">
+            Stortrommen er sit eget mønster, <code>stortromme:</code>, så den alene trykker de pumpende lyde ned.
+          </p>
+        </template>
+        <p v-else class="card__note">
+          Slå <b>Pump med stortrommen</b> til på en oscillator, så dykker den, hver gang stortrommen slår.
+        </p>
       </fieldset>
 
       <fieldset class="group">

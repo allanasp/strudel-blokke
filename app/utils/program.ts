@@ -8,7 +8,7 @@
    patterns in a stack(), each drawing its views on its own card's canvases, and the whole
    stack drawn once more, all together, beside the code. */
 import { calls, chain, viewKeys, type CodeLine, type OscillatorSettings } from './oscillator';
-import { DRUM_LABEL, drumCalls, drumChain, type DrumSettings } from './drums';
+import { DRUM_LABEL, KICK_LABEL, drumVoices, voiceChain, type DrumSettings } from './drums';
 
 export const MIN_BPM = 30;
 export const MAX_BPM = 240;
@@ -72,12 +72,13 @@ export function labelsOf(oscillators: OscillatorSettings[], reserved: string[] =
 export function programLines(
   oscillators: OscillatorSettings[],
   tempo: Tempo,
-  drums: DrumSettings | null = null
+  drums: DrumSettings | null = null,
+  sidechain = false
 ): CodeLine[] {
   /* One oscillator that plays is plain note(…); several, a muted one, a named one or one
      with drums get a label, $: or its name, and a muted one has _ in front */
   const labelled = oscillators.length > 1 || !!drums || oscillators.some((o) => o.muted || o.name);
-  const labels = labelsOf(oscillators, drums ? [DRUM_LABEL] : []);
+  const labels = labelsOf(oscillators, drums ? [DRUM_LABEL, KICK_LABEL] : []);
   const head: CodeLine[] = [
     { key: 'tempo', lead: '', method: 'setcpm', arg: tempoArg(tempo) },
     { key: 'tempo:gap', lead: '', method: '', arg: '' }
@@ -97,18 +98,20 @@ export function programLines(
       if (i < oscillators.length - 1 || drums) lines.push({ key: `${o.id}:gap`, lead: '', method: '', arg: '' });
       return lines;
     }),
-    drums ? drumLines(drums) : []
+    drums ? drumLines(drums, sidechain) : []
   );
 }
 
 /* The drums, trommer: s("bd*4, …").bank(…), and their scope like an oscillator's */
-function drumLines(d: DrumSettings): CodeLine[] {
-  const lines: CodeLine[] = drumCalls(d).map((c, j) => ({
-    ...c,
-    lead: j === 0 ? `${d.muted ? '_' : ''}${DRUM_LABEL}: ` : '  .'
-  }));
-  if (d.scope) lines.push({ key: 'drums:scope', lead: '  .', method: '_scope', arg: '' });
-  return lines;
+function drumLines(d: DrumSettings, sidechain: boolean): CodeLine[] {
+  return drumVoices(d, sidechain).flatMap((v, i) => {
+    const lines: CodeLine[] = v.calls.map((c, j) => ({
+      ...c,
+      lead: j === 0 ? `${d.muted ? '_' : ''}${v.label}: ` : '  .'
+    }));
+    if (i === 0 && d.scope) lines.push({ key: 'drums:scope', lead: '  .', method: '_scope', arg: '' });
+    return i === 0 ? lines : [{ key: `${v.label}:gap`, lead: '', method: '', arg: '' }, ...lines];
+  });
 }
 
 /* One oscillator as it runs: its sound, its own analyser, and its own views */
@@ -126,10 +129,17 @@ function voice(o: OscillatorSettings) {
 }
 
 /* What actually runs */
-export function programCode(oscillators: OscillatorSettings[], tempo: Tempo, drums: DrumSettings | null = null): string {
+export function programCode(
+  oscillators: OscillatorSettings[],
+  tempo: Tempo,
+  drums: DrumSettings | null = null,
+  sidechain = false
+): string {
   const playing = oscillators.filter((o) => !o.muted);
   const voices = playing.map(voice);
-  if (drums && !drums.muted) voices.push(`${drumChain(drums)}\n  .analyze(${DRUM_ANALYSER_ID})`);
+  if (drums && !drums.muted) {
+    for (const v of drumVoices(drums, sidechain)) voices.push(`${voiceChain(v)}\n  .analyze(${DRUM_ANALYSER_ID})`);
+  }
   if (voices.length === 0) return `${tempoLine(tempo)}\nsilence`;
   const indent = (text: string) => text.replace(/^/gm, '  ');
   const body = voices.length === 1 ? voices[0]! : `stack(\n${voices.map(indent).join(',\n')}\n)`;

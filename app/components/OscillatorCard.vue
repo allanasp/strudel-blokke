@@ -241,6 +241,21 @@
         <p class="card__note">Står i koden som <code>._scope()</code> og de andre, og bliver vist, også når kortet er foldet sammen.</p>
       </fieldset>
 
+      <fieldset class="group">
+        <legend class="group__title">Sidechain</legend>
+        <div class="seg">
+          <label class="seg__item">
+            <input v-model="s.sidechain" class="seg__radio" type="checkbox" />
+            <span class="seg__face">Pump med stortrommen</span>
+          </label>
+        </div>
+        <p class="card__note">
+          Lyden dykker, hver gang stortrommen slår, og kommer op igen imellem. Den spiller på sin egen kanal,
+          <code>.orbit(2)</code>, og stortrommen trykker kanalen ned med <code>.duckorbit(2)</code>. Dybde og tempo
+          sætter du på trommerne.
+        </p>
+      </fieldset>
+
       <div class="group">
         <span class="group__title">Ekstra</span>
         <VowelSetting v-model:on="s.vowel" :vowels="s.vowels" :bars="s.bars" />

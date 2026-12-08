@@ -41,10 +41,17 @@ export interface DrumSettings {
   rows: Record<DrumKind, boolean[]>;
   gain: number;
   scope: boolean;
+  /* Sidechain: how far the kick pushes the pumping sounds down, and how fast they come back */
+  duckDepth: number;
+  duckAttack: number;
 }
 
-/* The label the drums have in the code, like bas: for a card named Bas */
+/* The labels the drums have in the code, like bas: for a card named Bas. With sidechain
+   the kick is a pattern of its own, so it alone pushes the pumping sounds down. */
 export const DRUM_LABEL = 'trommer';
+export const KICK_LABEL = 'stortromme';
+/* The orbit, Strudel's own mixer channel, that the pumping oscillators play on */
+export const DUCK_ORBIT = 2;
 
 /* A row from the steps that are on: '0 4 8 12' */
 const row = (on: number[]) => Array.from({ length: MAX_DRUM_STEPS }, (_, i) => on.includes(i));
@@ -63,7 +70,9 @@ export function newDrums(): DrumSettings {
       cp: row([])
     },
     gain: 0.9,
-    scope: true
+    scope: true,
+    duckDepth: 0.8,
+    duckAttack: 0.2
   };
 }
 
@@ -82,10 +91,13 @@ export function rowToMini(kind: DrumKind, steps: boolean[], count: number) {
   return tokens.join(' ');
 }
 
+/* Does this drum play anywhere in the bar */
+const plays = (d: DrumSettings, k: DrumKind) => d.rows[k].slice(0, d.stepCount).some(Boolean);
+
 /* All the drums that play, side by side; silence when none does */
-export function drumsToMini(d: DrumSettings) {
-  const parts = drumKinds
-    .filter((k) => d.rows[k].slice(0, d.stepCount).some(Boolean))
+export function drumsToMini(d: DrumSettings, kinds: readonly DrumKind[] = drumKinds) {
+  const parts = kinds
+    .filter((k) => plays(d, k))
     .map((k) => rowToMini(k, d.rows[k], d.stepCount));
   return parts.length ? parts.join(', ') : '~';
 }
@@ -104,15 +116,38 @@ export function rescaleRows(rows: Record<DrumKind, boolean[]>, from: number, to:
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits)).toString();
 
-export function drumCalls(d: DrumSettings): Omit<CodeLine, 'lead'>[] {
+/* The drums as patterns: one, trommer:, or with sidechain the kick on its own,
+   stortromme: s("bd*4")…duckorbit(2), and the rest as trommer: */
+export interface DrumVoice {
+  label: string;
+  calls: Omit<CodeLine, 'lead'>[];
+}
+
+export function drumVoices(d: DrumSettings, sidechain: boolean): DrumVoice[] {
+  const voice = (label: string, kinds: readonly DrumKind[], duck: boolean): DrumVoice => ({
+    label,
+    calls: [
+      { key: `${label}:s`, method: 's', arg: JSON.stringify(drumsToMini(d, kinds)) },
+      { key: `${label}:bank`, method: 'bank', arg: JSON.stringify(d.bank) },
+      { key: `${label}:gain`, method: 'gain', arg: round(d.gain, 2) },
+      ...(duck
+        ? [
+            { key: `${label}:duckorbit`, method: 'duckorbit', arg: String(DUCK_ORBIT) },
+            { key: `${label}:duckdepth`, method: 'duckdepth', arg: round(d.duckDepth, 2) },
+            { key: `${label}:duckattack`, method: 'duckattack', arg: round(d.duckAttack, 3) }
+          ]
+        : [])
+    ]
+  });
+  if (!sidechain || !plays(d, 'bd')) return [voice(DRUM_LABEL, drumKinds, false)];
+  const rest = drumKinds.filter((k) => k !== 'bd');
   return [
-    { key: 'drums:s', method: 's', arg: JSON.stringify(drumsToMini(d)) },
-    { key: 'drums:bank', method: 'bank', arg: JSON.stringify(d.bank) },
-    { key: 'drums:gain', method: 'gain', arg: round(d.gain, 2) }
+    ...(rest.some((k) => plays(d, k)) ? [voice(DRUM_LABEL, rest, false)] : []),
+    voice(KICK_LABEL, ['bd'], true)
   ];
 }
 
-export function drumChain(d: DrumSettings) {
-  const [first, ...rest] = drumCalls(d);
+export function voiceChain(v: DrumVoice) {
+  const [first, ...rest] = v.calls;
   return [`${first!.method}(${first!.arg})`, ...rest.map((l) => `  .${l.method}(${l.arg})`)].join('\n');
 }

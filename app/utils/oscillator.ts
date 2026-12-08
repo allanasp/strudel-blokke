@@ -4,6 +4,7 @@ export type Waveform = 'sine' | 'triangle' | 'sawtooth' | 'square';
 export type FilterType = 'lpf' | 'hpf' | 'bpf';
 
 import { MAX_BARS, emptyBar, gridToMini, type BarCount, type StepCount } from './notes';
+import { DUCK_ORBIT } from './drums';
 
 export const vowelNames = ['a', 'e', 'i', 'o', 'u'] as const;
 export type Vowel = (typeof vowelNames)[number];
@@ -39,6 +40,8 @@ export interface OscillatorSettings {
   cutoff: number;
   resonance: number;
   gain: number;
+  /* Sidechain: it plays on its own orbit, which the kick pushes down, so it pumps */
+  sidechain: boolean;
   /* Strudel's views of this oscillator alone, ._scope() and the others in its code */
   views: OscillatorViews;
 }
@@ -68,6 +71,7 @@ export const defaultOscillator: OscillatorSettings = {
   cutoff: 1200,
   resonance: 6,
   gain: 0.7,
+  sidechain: false,
   views: { scope: true, spectrum: false, pianoroll: true }
 };
 
@@ -120,7 +124,8 @@ export function calls(s: OscillatorSettings) {
     { key: 'clip', method: 'clip', arg: round(s.clip, 2) },
     { key: 'cutoff', method: s.filter, arg: round(s.cutoff, 0) },
     { key: 'resonance', method: qMethod[s.filter], arg: round(s.resonance, 1) },
-    { key: 'gain', method: 'gain', arg: round(s.gain, 2) }
+    { key: 'gain', method: 'gain', arg: round(s.gain, 2) },
+    ...(s.sidechain ? [{ key: 'orbit', method: 'orbit', arg: String(DUCK_ORBIT) }] : [])
   ];
 }
 

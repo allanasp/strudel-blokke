@@ -56,15 +56,36 @@ export const presets: Preset[] = [
   {
     id: 'start',
     title: 'Start',
-    about: 'En savtak, der spiller et lille riff over et trommebeat. Herfra bygger du selv.',
+    about:
+      'Et lille riff på savtak, en bas der pumper med stortrommen (sidechain), og et trommebeat. Herfra bygger du selv.',
     bpm: 120,
     beats: 4,
     drums: true,
     oscillators: [
       {
+        name: 'Riff',
         bars: 1,
         stepCount: 8,
         score: ['c3 _ d#3 g3 a#2 _ _ ~']
+      },
+      {
+        /* Long notes, so the pumping is heard: the kick pushes them down on every beat */
+        name: 'Bas',
+        waveform: 'sawtooth',
+        attack: 0.01,
+        decay: 0.3,
+        sustain: 0.9,
+        release: 0.2,
+        clip: 1,
+        filter: 'lpf',
+        cutoff: 500,
+        resonance: 4,
+        gain: 0.8,
+        sidechain: true,
+        bars: 2,
+        stepCount: 8,
+        score: ['c2 _ _ _ _ _ _ _', 'g#1 _ _ _ a#1 _ _ _'],
+        views: { scope: true, spectrum: false, pianoroll: false }
       }
     ]
   },
