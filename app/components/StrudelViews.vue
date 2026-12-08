@@ -20,6 +20,7 @@
   }>();
 
   const { wave } = useStrudel();
+  const { t } = useLang();
 
   const scopeCanvas = ref<HTMLCanvasElement>();
   const spectrumCanvas = ref<HTMLCanvasElement>();
@@ -133,15 +134,15 @@
   <div v-show="anyView" :class="['views', { 'views--small': small }]">
     <figure v-show="props.scope" class="view">
       <figcaption class="view__label">Scope</figcaption>
-      <canvas ref="scopeCanvas" class="view__canvas" aria-label="Bølgen, som den lyder lige nu" role="img" />
+      <canvas ref="scopeCanvas" class="view__canvas" :aria-label="t('Bølgen, som den lyder lige nu', 'The wave, as it sounds right now')" role="img" />
     </figure>
     <figure v-show="props.spectrum" class="view">
-      <figcaption class="view__label">Spektrum</figcaption>
-      <canvas ref="spectrumCanvas" class="view__canvas" aria-label="Frekvenserne i lyden over tid" role="img" />
+      <figcaption class="view__label">{{ t('Spektrum', 'Spectrum') }}</figcaption>
+      <canvas ref="spectrumCanvas" class="view__canvas" :aria-label="t('Frekvenserne i lyden over tid', 'The frequencies in the sound over time')" role="img" />
     </figure>
     <figure v-show="props.pianoroll" class="view">
       <figcaption class="view__label">Pianoroll</figcaption>
-      <canvas ref="pianorollCanvas" class="view__canvas" aria-label="Tonerne over tid" role="img" />
+      <canvas ref="pianorollCanvas" class="view__canvas" :aria-label="t('Tonerne over tid', 'The notes over time')" role="img" />
     </figure>
   </div>
 </template>

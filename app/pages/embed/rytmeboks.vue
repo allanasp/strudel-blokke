@@ -2,9 +2,14 @@
   /* The rhythm box alone, made to sit in a frame on another page (the lab on allanasp.dk).
      It tells the page around it how tall it is, so the frame needs no scrollbar. */
   const { siteUrl } = useRuntimeConfig().public;
+  /* ?lang=en shows it in English, when allanasp.dk is in English */
+  const { lang } = useLang();
 
   useSeoMeta({ title: 'Rytmeboks', robots: 'noindex, follow' });
-  useHead({ link: [{ rel: 'canonical', href: `${siteUrl}/rytmeboks` }] });
+  useHead({
+    htmlAttrs: { lang: lang.value },
+    link: [{ rel: 'canonical', href: `${siteUrl}${pathIn('/rytmeboks', lang.value)}` }]
+  });
 
   const root = ref<HTMLElement>();
   let observer: ResizeObserver | undefined;

@@ -23,6 +23,9 @@
   const open = defineModel<boolean>('open', { required: true });
 
   const d = props.settings;
+  const { t, lang } = useLang();
+  /* A drum's name in the page's language */
+  const nameOf = (kind: DrumKind) => tx(drumNames[kind], lang.value);
   const uid = useId();
   const { hit, currentStep } = useStrudel();
 
@@ -110,7 +113,7 @@
         <svg class="card__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
-        <h2 :id="`${uid}-title`" class="card__title">Trommer</h2>
+        <h2 :id="`${uid}-title`" class="card__title">{{ t('Trommer', 'Drums') }}</h2>
         <code class="card__notes">{{ summary }}</code>
       </button>
 
@@ -119,12 +122,18 @@
           type="button"
           class="card__action"
           :aria-pressed="d.muted"
-          :title="d.muted ? 'Slå trommerne til igen' : 'Slå trommerne fra (_trommer: i koden)'"
+          :title="
+            d.muted
+              ? t('Slå trommerne til igen', 'Turn the drums back on')
+              : t('Slå trommerne fra (_trommer: i koden)', 'Mute the drums (_trommer: in the code)')
+          "
           @click="d.muted = !d.muted"
         >
-          {{ d.muted ? 'Slået fra' : 'Mute' }}
+          {{ d.muted ? t('Slået fra', 'Muted') : t('Mute', 'Mute') }}
         </button>
-        <button type="button" class="card__action" aria-label="Fjern trommerne" @click="emit('remove')">Fjern</button>
+        <button type="button" class="card__action" :aria-label="t('Fjern trommerne', 'Remove the drums')" @click="emit('remove')">
+          {{ t('Fjern', 'Remove') }}
+        </button>
       </div>
     </header>
 
@@ -141,15 +150,20 @@
     />
 
     <div v-show="open" :id="`${uid}-body`" class="card__body">
-      <div class="pads" role="grid" :aria-label="`Trommemønster, ${d.stepCount} trin`" :style="{ '--steps': d.stepCount }">
+      <div class="pads" role="grid" :aria-label="t(`Trommemønster, ${d.stepCount} trin`, `Drum pattern, ${d.stepCount} steps`)" :style="{ '--steps': d.stepCount }">
         <div v-for="(kind, row) in d.kinds" :key="kind" class="pads__row" role="row">
           <span class="pads__name" role="rowheader">
             <span class="pads__label">
-              {{ drumNames[kind] }} <code class="pads__code">{{ kind }}</code>
+              {{ nameOf(kind) }} <code class="pads__code">{{ kind }}</code>
               <span
                 v-if="kind === 'bd' && sidechain"
                 class="pads__duck"
-                title="Med sidechain er stortrommen sit eget mønster, stortromme:, der trykker de pumpende lyde ned"
+                :title="
+                  t(
+                    'Med sidechain er stortrommen sit eget mønster, stortromme:, der trykker de pumpende lyde ned',
+                    'With sidechain the kick is a pattern of its own, stortromme:, that pushes the pumping sounds down'
+                  )
+                "
               >
                 sidechain
               </span>
@@ -158,8 +172,8 @@
               v-if="d.kinds.length > 1"
               type="button"
               class="pads__remove"
-              :aria-label="`Fjern ${drumNames[kind]}`"
-              :title="`Fjern ${drumNames[kind]}`"
+              :aria-label="t(`Fjern ${nameOf(kind)}`, `Remove ${nameOf(kind)}`)"
+              :title="t(`Fjern ${nameOf(kind)}`, `Remove ${nameOf(kind)}`)"
               @click="remove(kind)"
             >
               <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
@@ -176,7 +190,7 @@
                 { 'pad--beat': (col - 1) % (d.stepCount / 4) === 0, 'pad--now': playing && !d.muted && now === col - 1 }
               ]"
               :aria-pressed="d.rows[kind][col - 1]"
-              :aria-label="`${drumNames[kind]}, trin ${col}`"
+              :aria-label="t(`${nameOf(kind)}, trin ${col}`, `${nameOf(kind)}, step ${col}`)"
               :tabindex="focus.row === row && focus.col === col - 1 ? 0 : -1"
               @click="
                 focus = { row, col: col - 1 };
@@ -189,40 +203,43 @@
       </div>
 
       <div v-if="missing.length" class="group">
-        <span class="group__title">Tilføj tromme</span>
+        <span class="group__title">{{ t('Tilføj tromme', 'Add drum') }}</span>
         <div class="seg">
           <button v-for="k in missing" :key="k" type="button" class="seg__face pads__add" @click="add(k)">
             <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
               <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
             </svg>
-            {{ drumNames[k] }} <span class="seg__hint">{{ k }}</span>
+            {{ nameOf(k) }} <span class="seg__hint">{{ k }}</span>
           </button>
         </div>
       </div>
 
       <fieldset class="group">
-        <legend class="group__title">Trin</legend>
+        <legend class="group__title">{{ t('Trin', 'Steps') }}</legend>
         <div class="seg">
           <label v-for="n in drumStepCounts" :key="n" class="seg__item">
             <input v-model.number="d.stepCount" class="seg__radio" type="radio" :name="`${uid}-steps`" :value="n" />
-            <span class="seg__face">{{ n }} <span class="seg__hint">pr. takt</span></span>
+            <span class="seg__face">{{ n }} <span class="seg__hint">{{ t('pr. takt', 'per bar') }}</span></span>
           </label>
         </div>
       </fieldset>
 
       <fieldset class="group">
-        <legend class="group__title">Trommemaskine</legend>
+        <legend class="group__title">{{ t('Trommemaskine', 'Drum machine') }}</legend>
         <div class="seg">
           <label v-for="b in drumBanks" :key="b.value" class="seg__item">
             <input v-model="d.bank" class="seg__radio" type="radio" :name="`${uid}-bank`" :value="b.value" />
             <span class="seg__face">{{ b.label }}</span>
           </label>
         </div>
-        <p class="card__note">Står i koden som <code>.bank("{{ d.bank }}")</code>. Samme lyde som på strudel.cc.</p>
+        <p v-if="lang === 'en'" class="card__note">
+          In the code as <code>.bank("{{ d.bank }}")</code>. The same sounds as on strudel.cc.
+        </p>
+        <p v-else class="card__note">Står i koden som <code>.bank("{{ d.bank }}")</code>. Samme lyde som på strudel.cc.</p>
       </fieldset>
 
       <fieldset class="group">
-        <legend class="group__title">Styrke</legend>
+        <legend class="group__title">{{ t('Styrke', 'Volume') }}</legend>
         <RangeControl v-model="d.gain" label="Gain" :min="0" :max="1.2" :step="0.01" />
       </fieldset>
 
@@ -230,32 +247,39 @@
         <legend class="group__title">Sidechain</legend>
         <template v-if="sidechain">
           <div class="grid">
-            <RangeControl v-model="d.duckDepth" label="Dybde (duckdepth)" :min="0" :max="1" :step="0.05" />
-            <RangeControl v-model="d.duckAttack" label="Tilbage igen (duckattack)" :min="0.01" :max="0.5" :step="0.01" unit="s" />
+            <RangeControl v-model="d.duckDepth" :label="t('Dybde (duckdepth)', 'Depth (duckdepth)')" :min="0" :max="1" :step="0.05" />
+            <RangeControl v-model="d.duckAttack" :label="t('Tilbage igen (duckattack)', 'Recovery (duckattack)')" :min="0.01" :max="0.5" :step="0.01" unit="s" />
           </div>
-          <p class="card__note">
+          <p v-if="lang === 'en'" class="card__note">
+            The kick, the row marked <b>sidechain</b> above, is a pattern of its own in the code,
+            <code>stortromme:</code>, so it alone pushes the pumping sounds down.
+          </p>
+          <p v-else class="card__note">
             Stortrommen, rækken markeret <b>sidechain</b> ovenfor, står i koden som sit eget mønster,
             <code>stortromme:</code>, så den alene trykker de pumpende lyde ned.
           </p>
         </template>
+        <p v-else-if="lang === 'en'" class="card__note">
+          Turn on <b>Pump with the kick</b> on an oscillator, and it ducks every time the kick hits.
+        </p>
         <p v-else class="card__note">
           Slå <b>Pump med stortrommen</b> til på en oscillator, så dykker den, hver gang stortrommen slår.
         </p>
       </fieldset>
 
       <fieldset class="group">
-        <legend class="group__title">Visning</legend>
+        <legend class="group__title">{{ t('Visning', 'View') }}</legend>
         <div class="seg">
           <label class="seg__item">
             <input v-model="d.scope" class="seg__radio" type="checkbox" />
-            <span class="seg__face">Scope <span class="seg__hint">bølgen</span></span>
+            <span class="seg__face">Scope <span class="seg__hint">{{ t('bølgen', 'the wave') }}</span></span>
           </label>
         </div>
       </fieldset>
 
       <div class="card__buttons">
-        <button type="button" class="card__reset" @click="clear">Ryd</button>
-        <button type="button" class="card__reset" @click="reset">Nulstil</button>
+        <button type="button" class="card__reset" @click="clear">{{ t('Ryd', 'Clear') }}</button>
+        <button type="button" class="card__reset" @click="reset">{{ t('Nulstil', 'Reset') }}</button>
       </div>
     </div>
   </section>

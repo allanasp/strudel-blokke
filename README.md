@@ -24,6 +24,12 @@ Hver oscillator har:
 
 **Mellemrum** starter og stopper. **Tempo** sættes i BPM for det hele, 40–240. Ved siden af vælger du, hvor mange slag en takt har (2, 3 eller 4), og koden starter med `setcpm(120/4)`, som i Strudels workshop. En vals i 3/4 på 69 slag i minuttet bliver `setcpm(69/3)`.
 
+**Sprog**: Hele siden findes på dansk (`/`, `/rytmeboks`) og engelsk (`/en`, `/en/rytmeboks`), med hreflang mellem dem. Teksten står på begge sprog, hvor den bruges, som `t('Afspil', 'Play')` (`app/composables/useLang.ts`). Indlejringen `/embed/rytmeboks` viser engelsk med `?lang=en`.
+
+**Fejl og forslag**: Footeren linker til GitHubs formularer, [Meld en fejl](https://github.com/allanasp/strudel-blokke/issues/new?template=fejl.yml) og [Foreslå en funktion](https://github.com/allanasp/strudel-blokke/issues/new?template=forslag.yml).
+
+**Statistik**: Besøg tælles med Matomo uden cookies, og Do Not Track respekteres (`app/plugins/matomo.client.ts`). Indtil sitets ID er sat, tælles intet.
+
 Koden på skærmen er præcis den, der spiller. Kopier den til strudel.cc, så lyder den ens.
 
 Bygget med Nuxt 4 og [`@strudel/web`](https://www.npmjs.com/package/@strudel/web). Siden genereres statisk.

@@ -7,9 +7,10 @@
   import { oscillatorsOf, presets, type Preset } from '~/utils/presets';
 
   const MAX_OSCILLATORS = 4;
+  const { t, lang } = useLang();
 
   /* The page opens on the first song, Start */
-  const first = oscillatorsOf(presets[0]!, 1);
+  const first = oscillatorsOf(presets[0]!, 1, lang.value);
   let nextId = 1 + first.length;
   const oscillators = reactive<OscillatorSettings[]>(first);
   const openCards = reactive<Record<number, boolean>>({ 1: true });
@@ -108,7 +109,7 @@
   const current = computed(() => presets.find((p) => p.id === song.value)!);
   function load(preset: Preset) {
     song.value = preset.id;
-    const next = oscillatorsOf(preset, nextId);
+    const next = oscillatorsOf(preset, nextId, lang.value);
     nextId += next.length;
     oscillators.splice(0, oscillators.length, ...next);
     for (const id of Object.keys(openCards)) delete openCards[Number(id)];
@@ -136,7 +137,7 @@
     <div class="rack__cards">
       <section class="songs" aria-labelledby="songs-title">
         <div class="songs__row">
-          <h2 id="songs-title" class="songs__title">Sange</h2>
+          <h2 id="songs-title" class="songs__title">{{ t('Sange', 'Songs') }}</h2>
           <div class="seg" role="radiogroup" aria-labelledby="songs-title">
             <label v-for="p in presets" :key="p.id" class="seg__item">
               <input
@@ -148,13 +149,13 @@
                 @change="load(p)"
               />
               <span class="seg__face">
-                {{ p.title }}
+                {{ tx(p.title, lang) }}
                 <span v-if="p.by" class="seg__hint">{{ p.by }}</span>
               </span>
             </label>
           </div>
         </div>
-        <p class="songs__about">{{ current.about }}</p>
+        <p class="songs__about">{{ tx(current.about, lang) }}</p>
       </section>
 
       <OscillatorCard
@@ -189,44 +190,44 @@
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           </svg>
-          Tilføj oscillator
-          <span class="rack__add-hint">så spiller de samtidig</span>
+          {{ t('Tilføj oscillator', 'Add oscillator') }}
+          <span class="rack__add-hint">{{ t('så spiller de samtidig', 'they play together') }}</span>
         </button>
         <button v-if="canAddDrum" type="button" class="rack__add" @click="addDrum">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           </svg>
-          Tilføj tromme
-          <span class="rack__add-hint">tammer, kant, bækken</span>
+          {{ t('Tilføj tromme', 'Add drum') }}
+          <span class="rack__add-hint">{{ t('tammer, kant, bækken', 'toms, rim, crash') }}</span>
         </button>
         <button v-if="!drums" type="button" class="rack__add" @click="addDrums">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           </svg>
-          Tilføj trommer
+          {{ t('Tilføj trommer', 'Add drums') }}
         </button>
       </div>
     </div>
 
-    <aside class="rack__out" aria-label="Lyden og koden">
+    <aside class="rack__out" :aria-label="t('Lyden og koden', 'The sound and the code')">
       <div class="rack__transport">
         <button
           type="button"
           class="rack__play"
           :aria-pressed="playing"
           aria-keyshortcuts="Space"
-          :title="playing ? 'Stop (mellemrum)' : 'Spil (mellemrum)'"
+          :title="playing ? t('Stop (mellemrum)', 'Stop (space)') : t('Spil (mellemrum)', 'Play (space)')"
           @click="toggle"
         >
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path v-if="playing" d="M4 4h8v8H4z" fill="currentColor" />
             <path v-else d="M5 3.2v9.6L12.5 8 5 3.2Z" fill="currentColor" />
           </svg>
-          {{ playing ? 'Stop' : 'Spil' }}
-          <kbd class="rack__key">Mellemrum</kbd>
+          {{ playing ? t('Stop', 'Stop') : t('Spil', 'Play') }}
+          <kbd class="rack__key">{{ t('Mellemrum', 'Space') }}</kbd>
         </button>
         <div class="bpm" role="group" aria-label="Tempo">
-          <button type="button" class="bpm__step" aria-label="Langsommere" :disabled="bpm <= MIN_BPM" @click="setBpm(bpm - 1)">−</button>
+          <button type="button" class="bpm__step" :aria-label="t('Langsommere', 'Slower')" :disabled="bpm <= MIN_BPM" @click="setBpm(bpm - 1)">−</button>
           <label class="bpm__field">
             <input
               class="bpm__input"
@@ -235,17 +236,17 @@
               :min="MIN_BPM"
               :max="MAX_BPM"
               :value="bpm"
-              aria-label="Tempo i BPM"
+              :aria-label="t('Tempo i BPM', 'Tempo in BPM')"
               @change="setBpm(($event.target as HTMLInputElement).valueAsNumber); ($event.target as HTMLInputElement).value = String(bpm)"
             />
             <span class="bpm__unit">BPM</span>
           </label>
-          <button type="button" class="bpm__step" aria-label="Hurtigere" :disabled="bpm >= MAX_BPM" @click="setBpm(bpm + 1)">+</button>
-          <label class="beats" title="Slag pr. takt: tempoet tæller dem">
-            <select v-model.number="beats" class="beats__select" aria-label="Slag pr. takt">
+          <button type="button" class="bpm__step" :aria-label="t('Hurtigere', 'Faster')" :disabled="bpm >= MAX_BPM" @click="setBpm(bpm + 1)">+</button>
+          <label class="beats" :title="t('Slag pr. takt: tempoet tæller dem', 'Beats per bar: the tempo counts them')">
+            <select v-model.number="beats" class="beats__select" :aria-label="t('Slag pr. takt', 'Beats per bar')">
               <option v-for="n in beatCounts" :key="n" :value="n">{{ n }}</option>
             </select>
-            <span class="bpm__unit">slag/takt</span>
+            <span class="bpm__unit">{{ t('slag/takt', 'beats/bar') }}</span>
           </label>
         </div>
       </div>
@@ -262,6 +263,12 @@
       />
       <CodeView :lines="lines" />
       <p v-if="error" class="rack__error" role="alert">{{ error }}</p>
+      <p v-else-if="lang === 'en'" class="rack__hint">
+        The code writes itself as you change things. What just changed lights up blue. Each oscillator is its
+        own pattern, <code>$:</code>, and they play together, the drums too, <code>trommer: s(…)</code>. The views above show them all together;
+        each oscillator can have its own. Copy the code to
+        <a href="https://strudel.cc" target="_blank" rel="noopener">strudel.cc</a> and it plays the same.
+      </p>
       <p v-else class="rack__hint">
         Koden skriver sig selv, når du ændrer noget. Det, der lige er ændret, lyser blåt. Hver oscillator er sit
         eget mønster, <code>$:</code>, og de spiller samtidig, også trommerne, <code>trommer: s(…)</code>. Visningerne ovenfor viser dem alle sammen;

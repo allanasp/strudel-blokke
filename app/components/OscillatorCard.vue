@@ -4,6 +4,7 @@
   import { gridToMini } from '~/utils/notes';
   import { newOscillator, type FilterType, type OscillatorSettings, type ViewKey, type Waveform } from '~/utils/oscillator';
   import { analyserId } from '~/utils/program';
+  import type { Bilingual } from '~/composables/useLang';
 
   const props = defineProps<{
     settings: OscillatorSettings;
@@ -17,22 +18,23 @@
 
   const s = props.settings;
   const uid = useId();
+  const { t, lang } = useLang();
 
   /* Opening a card makes it the one the computer keys play */
   watch(open, (now) => now && emit('activate'));
 
-  const waveforms: { value: Waveform; label: string; path: string }[] = [
-    { value: 'sine', label: 'Sinus', path: 'M2 12 C6 2, 10 2, 14 12 S22 22, 26 12' },
-    { value: 'triangle', label: 'Trekant', path: 'M2 12 L8 4 L20 20 L26 12' },
-    { value: 'sawtooth', label: 'Savtak', path: 'M2 20 L14 4 L14 20 L26 4' },
-    { value: 'square', label: 'Firkant', path: 'M2 20 L2 4 L14 4 L14 20 L26 20 L26 4' }
+  const waveforms: { value: Waveform; label: Bilingual; path: string }[] = [
+    { value: 'sine', label: { da: 'Sinus', en: 'Sine' }, path: 'M2 12 C6 2, 10 2, 14 12 S22 22, 26 12' },
+    { value: 'triangle', label: { da: 'Trekant', en: 'Triangle' }, path: 'M2 12 L8 4 L20 20 L26 12' },
+    { value: 'sawtooth', label: { da: 'Savtak', en: 'Sawtooth' }, path: 'M2 20 L14 4 L14 20 L26 4' },
+    { value: 'square', label: { da: 'Firkant', en: 'Square' }, path: 'M2 20 L2 4 L14 4 L14 20 L26 20 L26 4' }
   ];
   const waveform = computed(() => waveforms.find((w) => w.value === s.waveform)!);
 
-  const filters: { value: FilterType; label: string }[] = [
-    { value: 'lpf', label: 'Lavpas' },
-    { value: 'hpf', label: 'Højpas' },
-    { value: 'bpf', label: 'Båndpas' }
+  const filters: { value: FilterType; label: Bilingual }[] = [
+    { value: 'lpf', label: { da: 'Lavpas', en: 'Low-pass' } },
+    { value: 'hpf', label: { da: 'Højpas', en: 'High-pass' } },
+    { value: 'bpf', label: { da: 'Båndpas', en: 'Band-pass' } }
   ];
 
   /* The block's sound as Strudel's own settings, for a single note from the piano */
@@ -60,10 +62,10 @@
   const notesSummary = computed(() => gridToMini(s.grid, s.bars, s.stepCount));
 
   /* Strudel's views of this oscillator alone; they stay in sight when the card is folded */
-  const viewOptions: { value: ViewKey; label: string; hint: string }[] = [
-    { value: 'scope', label: 'Scope', hint: 'bølgen' },
-    { value: 'spectrum', label: 'Spektrum', hint: 'frekvenserne' },
-    { value: 'pianoroll', label: 'Pianoroll', hint: 'tonerne' }
+  const viewOptions: { value: ViewKey; label: Bilingual; hint: Bilingual }[] = [
+    { value: 'scope', label: { da: 'Scope', en: 'Scope' }, hint: { da: 'bølgen', en: 'the wave' } },
+    { value: 'spectrum', label: { da: 'Spektrum', en: 'Spectrum' }, hint: { da: 'frekvenserne', en: 'the frequencies' } },
+    { value: 'pianoroll', label: { da: 'Pianoroll', en: 'Piano roll' }, hint: { da: 'tonerne', en: 'the notes' } }
   ];
 
   /* Back to how this oscillator started, keeping its place */
@@ -109,7 +111,7 @@
           type="text"
           maxlength="28"
           :placeholder="fallback"
-          aria-label="Navn på oscillatoren"
+          :aria-label="t('Navn på oscillatoren', 'Oscillator name')"
           @blur="commitRename"
           @keydown.esc.prevent="cancelRename"
         />
@@ -137,28 +139,28 @@
           v-if="!renaming"
           type="button"
           class="card__action"
-          :aria-label="`Omdøb ${title}`"
+          :aria-label="t(`Omdøb ${title}`, `Rename ${title}`)"
           @click="startRename"
         >
-          Omdøb
+          {{ t('Omdøb', 'Rename') }}
         </button>
         <button
           type="button"
           class="card__action"
           :aria-pressed="s.muted"
-          :title="s.muted ? 'Slå lyden til igen' : 'Slå lyden fra (_$: i koden)'"
+          :title="s.muted ? t('Slå lyden til igen', 'Unmute') : t('Slå lyden fra (_$: i koden)', 'Mute (_$: in the code)')"
           @click="s.muted = !s.muted"
         >
-          {{ s.muted ? 'Slået fra' : 'Mute' }}
+          {{ s.muted ? t('Slået fra', 'Muted') : t('Mute', 'Mute') }}
         </button>
         <button
           v-if="canRemove"
           type="button"
           class="card__action"
-          :aria-label="`Fjern ${title}`"
+          :aria-label="t(`Fjern ${title}`, `Remove ${title}`)"
           @click="emit('remove')"
         >
-          Fjern
+          {{ t('Fjern', 'Remove') }}
         </button>
       </div>
     </header>
@@ -185,7 +187,7 @@
       />
 
       <fieldset class="group">
-        <legend class="group__title">Bølgeform</legend>
+        <legend class="group__title">{{ t('Bølgeform', 'Waveform') }}</legend>
         <div class="seg">
           <label v-for="w in waveforms" :key="w.value" class="seg__item">
             <input v-model="s.waveform" class="seg__radio" type="radio" :name="`${uid}-waveform`" :value="w.value" />
@@ -193,7 +195,7 @@
               <svg viewBox="0 0 28 24" width="28" height="24" aria-hidden="true">
                 <path :d="w.path" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
               </svg>
-              {{ w.label }}
+              {{ tx(w.label, lang) }}
             </span>
           </label>
         </div>
@@ -207,7 +209,7 @@
           <RangeControl v-model="s.decay" label="Decay" :min="0" :max="1.5" :step="0.01" unit="s" />
           <RangeControl v-model="s.sustain" label="Sustain" :min="0" :max="1" :step="0.01" />
           <RangeControl v-model="s.release" label="Release" :min="0" :max="2" :step="0.01" unit="s" />
-          <RangeControl v-model="s.clip" label="Tonelængde (clip)" :min="0.05" :max="1" :step="0.05" />
+          <RangeControl v-model="s.clip" :label="t('Tonelængde (clip)', 'Note length (clip)')" :min="0.05" :max="1" :step="0.05" />
         </div>
       </fieldset>
 
@@ -216,29 +218,32 @@
         <div class="seg">
           <label v-for="f in filters" :key="f.value" class="seg__item">
             <input v-model="s.filter" class="seg__radio" type="radio" :name="`${uid}-filter`" :value="f.value" />
-            <span class="seg__face">{{ f.label }}</span>
+            <span class="seg__face">{{ tx(f.label, lang) }}</span>
           </label>
         </div>
         <div class="grid">
-          <RangeControl v-model="s.cutoff" label="Frekvens" :min="40" :max="16000" log unit="Hz" :digits="0" />
-          <RangeControl v-model="s.resonance" label="Resonans" :min="0" :max="30" :step="0.5" :digits="1" />
+          <RangeControl v-model="s.cutoff" :label="t('Frekvens', 'Cutoff')" :min="40" :max="16000" log unit="Hz" :digits="0" />
+          <RangeControl v-model="s.resonance" :label="t('Resonans', 'Resonance')" :min="0" :max="30" :step="0.5" :digits="1" />
         </div>
       </fieldset>
 
       <fieldset class="group">
-        <legend class="group__title">Styrke</legend>
+        <legend class="group__title">{{ t('Styrke', 'Level') }}</legend>
         <RangeControl v-model="s.gain" label="Gain" :min="0" :max="1.2" :step="0.01" />
       </fieldset>
 
       <fieldset class="group">
-        <legend class="group__title">Visning</legend>
+        <legend class="group__title">{{ t('Visning', 'Views') }}</legend>
         <div class="seg">
           <label v-for="v in viewOptions" :key="v.value" class="seg__item">
             <input v-model="s.views[v.value]" class="seg__radio" type="checkbox" />
-            <span class="seg__face">{{ v.label }} <span class="seg__hint">{{ v.hint }}</span></span>
+            <span class="seg__face">{{ tx(v.label, lang) }} <span class="seg__hint">{{ tx(v.hint, lang) }}</span></span>
           </label>
         </div>
-        <p class="card__note">Står i koden som <code>._scope()</code> og de andre, og bliver vist, også når kortet er foldet sammen.</p>
+        <p class="card__note">
+          {{ t('Står i koden som', 'Written in the code as') }} <code>._scope()</code>
+          {{ t('og de andre, og bliver vist, også når kortet er foldet sammen.', 'and the others, and shown even when the card is folded.') }}
+        </p>
       </fieldset>
 
       <fieldset class="group">
@@ -246,22 +251,33 @@
         <div class="seg">
           <label class="seg__item">
             <input v-model="s.sidechain" class="seg__radio" type="checkbox" />
-            <span class="seg__face">Pump med stortrommen</span>
+            <span class="seg__face">{{ t('Pump med stortrommen', 'Pump with the kick') }}</span>
           </label>
         </div>
         <p class="card__note">
-          Lyden dykker, hver gang stortrommen slår, og kommer op igen imellem. Den spiller på sin egen kanal,
-          <code>.orbit(2)</code>, og stortrommen trykker kanalen ned med <code>.duckorbit(2)</code>. Hvor dybt den
-          dykker, og hvor hurtigt den kommer op igen, sætter du på trommerne.
+          {{
+            t(
+              'Lyden dykker, hver gang stortrommen slår, og kommer op igen imellem. Den spiller på sin egen kanal,',
+              'The sound dips every time the kick hits and comes back up in between. It plays on its own orbit,'
+            )
+          }}
+          <code>.orbit(2)</code>{{ t(', og stortrommen trykker kanalen ned med', ', and the kick pushes that orbit down with') }}
+          <code>.duckorbit(2)</code>.
+          {{
+            t(
+              'Hvor dybt den dykker, og hvor hurtigt den kommer op igen, sætter du på trommerne.',
+              'How deep it dips and how fast it comes back up are set on the drums.'
+            )
+          }}
         </p>
       </fieldset>
 
       <div class="group">
-        <span class="group__title">Ekstra</span>
+        <span class="group__title">{{ t('Ekstra', 'Extras') }}</span>
         <VowelSetting v-model:on="s.vowel" :vowels="s.vowels" :bars="s.bars" />
       </div>
 
-      <button type="button" class="card__reset" @click="reset">Nulstil</button>
+      <button type="button" class="card__reset" @click="reset">{{ t('Nulstil', 'Reset') }}</button>
     </div>
   </section>
 </template>

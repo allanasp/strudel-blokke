@@ -9,7 +9,7 @@
     barOrder,
     beatRows,
     beats,
-    emptyRows,
+    emptyRhythmRows,
     fillOptions,
     instruments,
     knobNames,
@@ -23,6 +23,8 @@
     type PatternId,
     type Variation
   } from '~/utils/rhythm';
+
+  const { t, lang } = useLang();
 
   const m = reactive(newMachine());
   const selected = ref<InstrumentId>('bd');
@@ -47,7 +49,7 @@
 
   const nameOf = (id: InstrumentId) => {
     const i = instruments.find((x) => x.id === id)!;
-    return i.alt && m.channels[id].alt ? i.alt.name : i.name;
+    return tx(i.alt && m.channels[id].alt ? i.alt.name : i.name, lang.value);
   };
   const shortOf = (id: InstrumentId) => {
     const i = instruments.find((x) => x.id === id)!;
@@ -92,7 +94,7 @@
   }
 
   function clearPattern() {
-    m.patterns[editing.value] = emptyRows();
+    m.patterns[editing.value] = emptyRhythmRows();
   }
 
   function copyFromA() {
@@ -144,24 +146,24 @@
 </script>
 
 <template>
-  <section class="box" aria-label="Rytmeboksen">
+  <section class="box" :aria-label="t('Rytmeboksen', 'The Rytmeboks')">
     <div class="box__scroll">
       <div class="panel">
         <header class="panel__head">
           <p class="panel__brand">Rytmeboks</p>
-          <p class="panel__sub">12 lyde · 16 trin · koden skriver sig selv</p>
+          <p class="panel__sub">{{ t('12 lyde · 16 trin · koden skriver sig selv', '12 sounds · 16 steps · the code writes itself') }}</p>
         </header>
 
         <div class="panel__top">
           <!-- Left: the rhythm, the tempo and the selector -->
           <div class="side">
             <div class="lcd" aria-live="polite">
-              <button type="button" class="lcd__arrow" aria-label="Forrige beat" @click="loadBeat(beatIndex - 1)">◀</button>
+              <button type="button" class="lcd__arrow" :aria-label="t('Forrige beat', 'Previous beat')" @click="loadBeat(beatIndex - 1)">◀</button>
               <span class="lcd__text">
-                <span class="lcd__name">{{ beats[beatIndex]!.name }}</span>
-                <span class="lcd__info">{{ m.bpm }} BPM · spiller {{ now.pattern ? editLabels[now.pattern] : '–' }}</span>
+                <span class="lcd__name">{{ tx(beats[beatIndex]!.name, lang) }}</span>
+                <span class="lcd__info">{{ m.bpm }} BPM · {{ t('spiller', 'playing') }} {{ now.pattern ? editLabels[now.pattern] : '–' }}</span>
               </span>
-              <button type="button" class="lcd__arrow" aria-label="Næste beat" @click="loadBeat(beatIndex + 1)">▶</button>
+              <button type="button" class="lcd__arrow" :aria-label="t('Næste beat', 'Next beat')" @click="loadBeat(beatIndex + 1)">▶</button>
             </div>
 
             <div class="side__knobs">
@@ -170,8 +172,8 @@
               <RotaryKnob v-model="m.shuffle" label="Shuffle" cap="black" :size="40" />
             </div>
 
-            <div class="dial" role="radiogroup" aria-label="Instrumentvælger" @keydown="dialKey">
-              <span class="dial__title">Instrument</span>
+            <div class="dial" role="radiogroup" :aria-label="t('Instrumentvælger', 'Instrument selector')" @keydown="dialKey">
+              <span class="dial__title">{{ t('Instrument', 'Instrument') }}</span>
               <div class="dial__ring">
                 <div class="dial__knob" :style="{ transform: `rotate(${dialAngle(selectedIndex)}deg)` }" aria-hidden="true">
                   <span class="dial__pointer" />
@@ -220,14 +222,14 @@
                 type="button"
                 class="strip__switch"
                 :aria-pressed="m.channels[ins.id].alt"
-                :aria-label="`Skift til ${m.channels[ins.id].alt ? ins.name : ins.alt.name}`"
+                :aria-label="`${t('Skift til', 'Switch to')} ${tx(m.channels[ins.id].alt ? ins.name : ins.alt.name, lang)}`"
                 @click="m.channels[ins.id].alt = !m.channels[ins.id].alt"
               >
-                <span :class="['strip__alt', { 'strip__alt--on': m.channels[ins.id].alt }]">{{ ins.alt.name }}</span>
+                <span :class="['strip__alt', { 'strip__alt--on': m.channels[ins.id].alt }]">{{ tx(ins.alt.name, lang) }}</span>
                 <span class="strip__lever" :class="{ 'strip__lever--up': m.channels[ins.id].alt }" aria-hidden="true" />
               </button>
               <button type="button" class="strip__plate" :aria-pressed="selected === ins.id" @click="selected = ins.id">
-                {{ ins.name }}
+                {{ tx(ins.name, lang) }}
               </button>
             </div>
           </div>
@@ -236,7 +238,7 @@
         <div class="panel__bottom">
           <div class="modes">
             <fieldset class="modes__group">
-              <legend>Variation</legend>
+              <legend>{{ t('Variation', 'Variation') }}</legend>
               <button
                 v-for="v in variations"
                 :key="v.value"
@@ -249,21 +251,21 @@
               </button>
             </fieldset>
             <fieldset class="modes__group">
-              <legend>Fill hver</legend>
+              <legend>{{ t('Fill hver', 'Fill every') }}</legend>
               <button
                 v-for="f in fillOptions"
                 :key="f"
                 type="button"
                 :aria-pressed="m.fillEvery === f"
-                :aria-label="f ? `Fill hver ${f}. takt` : 'Ingen fill'"
+                :aria-label="f ? t(`Fill hver ${f}. takt`, `Fill every ${f} bars`) : t('Ingen fill', 'No fill')"
                 class="modes__key"
                 @click="m.fillEvery = f"
               >
-                {{ f || 'Fra' }}
+                {{ f || t('Fra', 'Off') }}
               </button>
             </fieldset>
             <fieldset class="modes__group">
-              <legend>Ret i</legend>
+              <legend>{{ t('Ret i', 'Edit') }}</legend>
               <button
                 v-for="p in (['A', 'B', 'F'] as const)"
                 :key="p"
@@ -276,7 +278,7 @@
               </button>
             </fieldset>
             <fieldset class="modes__group">
-              <legend>Trin</legend>
+              <legend>{{ t('Trin', 'Steps') }}</legend>
               <button
                 v-for="s in stepOptions"
                 :key="s"
@@ -289,27 +291,27 @@
               </button>
             </fieldset>
             <div class="modes__tools">
-              <button v-if="editing !== 'A'" type="button" class="modes__tool" @click="copyFromA">Kopiér A hertil</button>
-              <button type="button" class="modes__tool" @click="clearPattern">Ryd {{ editLabels[editing] }}</button>
+              <button v-if="editing !== 'A'" type="button" class="modes__tool" @click="copyFromA">{{ t('Kopiér A hertil', 'Copy A here') }}</button>
+              <button type="button" class="modes__tool" @click="clearPattern">{{ t('Ryd', 'Clear') }} {{ editLabels[editing] }}</button>
             </div>
             <button type="button" :class="['start', { 'start--on': playing }]" @click="startStop">
-              {{ playing ? 'Stop' : 'Start' }}
+              {{ playing ? t('Stop', 'Stop') : t('Start', 'Start') }}
             </button>
           </div>
 
           <div class="steps">
             <p class="steps__now">
-              <strong>{{ nameOf(selected) }}</strong> i {{ editLabels[editing] }}
-              <span v-if="selected === 'ac'"> · tryk de trin, der skal slå hårdere</span>
+              <strong>{{ nameOf(selected) }}</strong> {{ t('i', 'in') }} {{ editLabels[editing] }}
+              <span v-if="selected === 'ac'"> · {{ t('tryk de trin, der skal slå hårdere', 'press the steps that should hit harder') }}</span>
             </p>
-            <div class="steps__keys" :style="{ gridTemplateColumns: `repeat(${m.steps}, 1fr)` }" role="group" :aria-label="`Trin for ${current.name} i ${editLabels[editing]}`">
+            <div class="steps__keys" :style="{ gridTemplateColumns: `repeat(${m.steps}, 1fr)` }" role="group" :aria-label="t(`Trin for ${tx(current.name, 'da')} i ${editLabels[editing]}`, `Steps for ${tx(current.name, 'en')} in ${editLabels[editing]}`)">
               <button
                 v-for="i in m.steps"
                 :key="i"
                 type="button"
                 :class="['step', `step--${stepColour(i - 1)}`, { 'step--here': now.step === i - 1 }]"
                 :aria-pressed="steps[i - 1]"
-                :aria-label="`Trin ${i}`"
+                :aria-label="t(`Trin ${i}`, `Step ${i}`)"
                 @click="toggle(i - 1)"
               >
                 <span class="step__num">{{ i }}</span>
