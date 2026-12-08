@@ -1,7 +1,7 @@
 /* Shared by the blocks: groups of controls and the row of choices (segments) */
 .group {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   border: 0;

@@ -355,7 +355,8 @@
       </div>
     </div>
 
-    <div class="seq__tools">
+    <div class="seq__edit">
+      <div class="seq__row">
       <div class="lengths" role="radiogroup" aria-label="Længde på den valgte tone, i trin">
         <span class="lengths__label">Længde</span>
         <button
@@ -366,9 +367,10 @@
           class="tool"
           :aria-checked="selLength === n"
           :disabled="selHead + n > stepCount"
+          :title="`${n} trin (tasten ${n})`"
           @click="lengthen(n)"
         >
-          <kbd>{{ n }}</kbd>
+          {{ n }}
         </button>
       </div>
       <div class="lengths" role="radiogroup" aria-label="Del det valgte trin i så mange dele">
@@ -386,8 +388,9 @@
           {{ n === 1 ? '–' : n }}
         </button>
       </div>
+      </div>
       <div class="seq__group">
-        <button type="button" class="tool" @click="rest">Pause <kbd>⌫</kbd></button>
+        <button type="button" class="tool" title="Pause (tasten ⌫)" @click="rest">Pause</button>
         <button type="button" class="tool" @click="clearBar">Ryd takt</button>
       </div>
     </div>
@@ -558,8 +561,21 @@
   }
 
   .lengths .tool {
-    min-width: 36px;
-    padding: 0 6px;
+    min-width: 40px;
+    padding: 0 8px;
+  }
+
+  /* Length and split on one line, the actions on the next */
+  .seq__edit {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+  }
+
+  .seq__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
   }
 
   .tool[aria-checked='true'] {
@@ -587,10 +603,11 @@
   .steps {
     display: grid;
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    gap: 6px;
+    gap: var(--step-gap);
     margin: 0;
     padding: 0;
     list-style: none;
+    --step-gap: 8px;
   }
 
   .steps--4 {
@@ -605,7 +622,7 @@
 
   .step {
     width: 100%;
-    min-height: 44px;
+    min-height: 48px;
     padding: 0 2px;
     border: 1px solid rgb(242 237 224 / 0.16);
     border-radius: 8px;
@@ -619,7 +636,7 @@
   }
 
   /* Every fourth step starts a beat, so the loop is easy to count */
-  .step--beat {
+  .step--beat:not(.step--long):not(.step--hold) {
     border-color: rgb(242 237 224 / 0.32);
   }
 
@@ -643,17 +660,19 @@
     color: var(--ink-3);
   }
 
-  /* A held step joins the note before it into one long bar */
+  /* A held step joins the note before it into one long bar, with no seam:
+     it reaches back over the gap, and neither side draws a border there */
   .step--long {
     background: rgb(242 237 224 / 0.1);
+    border-right: 0;
     border-top-right-radius: 0;
     border-bottom-right-radius: 0;
   }
 
   .step--hold {
     position: relative;
-    margin-left: -7px;
-    width: calc(100% + 7px);
+    margin-left: calc(-1 * var(--step-gap));
+    width: calc(100% + var(--step-gap));
     border-left: 0;
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;

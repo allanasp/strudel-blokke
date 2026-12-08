@@ -176,7 +176,8 @@
 <style scoped>
   .rack {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* The cards get the room: they hold the controls, the code is narrow */
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     gap: 32px 40px;
     align-items: start;
   }

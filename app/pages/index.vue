@@ -189,7 +189,7 @@
   .page {
     display: grid;
     gap: 48px;
-    max-width: 1120px;
+    max-width: 1280px;
     margin: 0 auto;
     padding: 72px 24px 48px;
   }

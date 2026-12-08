@@ -222,11 +222,12 @@
     opacity: 0.5;
   }
 
+  /* Head, views and body share one left edge, 24 in from the card */
   .card__head {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 12px 16px 12px 20px;
+    gap: 12px;
+    padding: 12px 16px 12px 24px;
   }
 
   .card__toggle {
@@ -258,7 +259,7 @@
   .card__title {
     flex: none;
     font-family: var(--font-display);
-    font-size: clamp(26px, 3.4vw, 34px);
+    font-size: 28px;
     line-height: 1;
   }
 
@@ -312,7 +313,7 @@
   }
 
   .card__views {
-    padding: 0 20px 14px;
+    padding: 0 24px 16px;
   }
 
   .card__note {
@@ -329,8 +330,8 @@
 
   .card__body {
     display: grid;
-    gap: 28px;
-    padding: 8px 32px 32px;
+    gap: 32px;
+    padding: 16px 24px 32px;
   }
 
   .card__reset {
@@ -353,11 +354,16 @@
 
   @media (max-width: 820px) {
     .card__head {
-      padding: 10px 12px 10px 14px;
+      padding: 8px 12px 8px 16px;
+    }
+
+    .card__views {
+      padding: 0 16px 12px;
     }
 
     .card__body {
-      padding: 4px 18px 24px;
+      gap: 28px;
+      padding: 12px 16px 24px;
     }
 
     .card__notes {
