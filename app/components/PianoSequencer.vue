@@ -37,6 +37,8 @@
   /* The chosen step: which bar, and which step in it */
   const sel = reactive({ bar: 0, step: 0 });
   const octave = ref(3);
+  /* The piano starts folded away; the computer keys play it all the same */
+  const pianoOpen = ref(false);
   const pressed = reactive(new Set<number>());
 
   const selBar = computed(() => props.grid[sel.bar]!);
@@ -275,41 +277,7 @@
       </div>
     </div>
 
-    <div class="piano" aria-label="Klaviatur" role="group">
-      <button
-        v-for="k in whiteKeys"
-        :key="k.code"
-        type="button"
-        :class="['key', 'key--white', { 'key--down': pressed.has(k.offset), 'key--on': selMidis.has(midiFor(k.offset)) }]"
-        :aria-label="`${prettyNote(midiToNote(midiFor(k.offset)))}, tasten ${k.label}`"
-        @pointerdown.prevent="onPointer(k.offset, $event)"
-      >
-        <span v-if="k.offset % 12 === 0" class="key__note">{{ prettyNote(midiToNote(midiFor(k.offset))) }}</span>
-        <span class="key__letter">{{ k.label }}</span>
-      </button>
-      <button
-        v-for="k in blackKeys"
-        :key="k.code"
-        type="button"
-        :class="['key', 'key--black', { 'key--down': pressed.has(k.offset), 'key--on': selMidis.has(midiFor(k.offset)) }]"
-        :style="{ left: `${k.left * 100}%` }"
-        :aria-label="`${prettyNote(midiToNote(midiFor(k.offset)))}, tasten ${k.label}`"
-        @pointerdown.prevent="onPointer(k.offset, $event)"
-      >
-        <span class="key__letter">{{ k.label }}</span>
-      </button>
-    </div>
-
     <div class="seq__tools">
-      <div class="octave">
-        <button type="button" class="tool" aria-label="Oktav ned" :disabled="octave <= MIN_OCTAVE" @click="shiftOctave(-1)">
-          − <kbd>Z</kbd>
-        </button>
-        <span class="octave__value">Oktav {{ octave }}</span>
-        <button type="button" class="tool" aria-label="Oktav op" :disabled="octave >= MAX_OCTAVE" @click="shiftOctave(1)">
-          + <kbd>X</kbd>
-        </button>
-      </div>
       <div class="lengths" role="radiogroup" aria-label="Længde på den valgte tone, i trin">
         <span class="lengths__label">Længde</span>
         <button
@@ -331,12 +299,68 @@
       </div>
     </div>
 
-    <p class="seq__hint">
-      Vælg et trin, og spil en tone. <kbd>A</kbd>–<kbd>Æ</kbd> er de hvide tangenter,
-      <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd> de sorte.
-      Tryk flere taster på én gang, eller hold <kbd>Shift</kbd>, for at lave en akkord.
-      <kbd>1</kbd>–<kbd>4</kbd> holder tonen over flere trin. Pilene flytter trinnet og takten.
-    </p>
+    <!-- The piano folds out; its keys on the computer keyboard work either way -->
+    <section class="fold">
+      <button
+        type="button"
+        class="fold__head"
+        :aria-expanded="pianoOpen"
+        aria-controls="piano-panel"
+        @click="pianoOpen = !pianoOpen"
+      >
+        <svg class="fold__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="fold__title">Klaviatur</span>
+        <span class="fold__meta">Oktav {{ octave }} · tasterne <kbd>A</kbd>–<kbd>Æ</kbd></span>
+      </button>
+
+      <div v-show="pianoOpen" id="piano-panel" class="fold__body">
+        <div class="piano" aria-label="Klaviatur" role="group">
+          <button
+            v-for="k in whiteKeys"
+            :key="k.code"
+            type="button"
+            :class="['key', 'key--white', { 'key--down': pressed.has(k.offset), 'key--on': selMidis.has(midiFor(k.offset)) }]"
+            :aria-label="`${prettyNote(midiToNote(midiFor(k.offset)))}, tasten ${k.label}`"
+            @pointerdown.prevent="onPointer(k.offset, $event)"
+          >
+            <span v-if="k.offset % 12 === 0" class="key__note">{{ prettyNote(midiToNote(midiFor(k.offset))) }}</span>
+            <span class="key__letter">{{ k.label }}</span>
+          </button>
+          <button
+            v-for="k in blackKeys"
+            :key="k.code"
+            type="button"
+            :class="['key', 'key--black', { 'key--down': pressed.has(k.offset), 'key--on': selMidis.has(midiFor(k.offset)) }]"
+            :style="{ left: `${k.left * 100}%` }"
+            :aria-label="`${prettyNote(midiToNote(midiFor(k.offset)))}, tasten ${k.label}`"
+            @pointerdown.prevent="onPointer(k.offset, $event)"
+          >
+            <span class="key__letter">{{ k.label }}</span>
+          </button>
+        </div>
+
+        <div class="seq__tools">
+          <div class="octave">
+            <button type="button" class="tool" aria-label="Oktav ned" :disabled="octave <= MIN_OCTAVE" @click="shiftOctave(-1)">
+              − <kbd>Z</kbd>
+            </button>
+            <span class="octave__value">Oktav {{ octave }}</span>
+            <button type="button" class="tool" aria-label="Oktav op" :disabled="octave >= MAX_OCTAVE" @click="shiftOctave(1)">
+              + <kbd>X</kbd>
+            </button>
+          </div>
+        </div>
+
+        <p class="seq__hint">
+          Vælg et trin, og spil en tone. <kbd>A</kbd>–<kbd>Æ</kbd> er de hvide tangenter,
+          <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd> de sorte.
+          Tryk flere taster på én gang, eller hold <kbd>Shift</kbd>, for at lave en akkord.
+          <kbd>1</kbd>–<kbd>4</kbd> holder tonen over flere trin. Pilene flytter trinnet og takten.
+        </p>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -553,6 +577,65 @@
   .step--selected {
     border-color: var(--note);
     box-shadow: 0 0 0 1px var(--note);
+  }
+
+  .fold {
+    border-top: 1px solid rgb(242 237 224 / 0.12);
+    border-bottom: 1px solid rgb(242 237 224 / 0.12);
+  }
+
+  .fold__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .fold__head:focus-visible {
+    outline: 2px solid var(--note);
+    outline-offset: 2px;
+  }
+
+  .fold__chevron {
+    color: var(--ink-3);
+    transition: transform 160ms var(--ease);
+  }
+
+  .fold__head[aria-expanded='true'] .fold__chevron {
+    transform: rotate(90deg);
+  }
+
+  .fold__title {
+    font-family: var(--font-display);
+    font-size: 20px;
+    letter-spacing: 0.02em;
+    color: var(--ink-2);
+  }
+
+  .fold__meta {
+    margin-left: auto;
+    color: var(--ink-3);
+    font-size: 14px;
+  }
+
+  .fold__body {
+    display: grid;
+    gap: 14px;
+    padding: 4px 0 18px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fold__chevron {
+      transition: none;
+    }
   }
 
   .piano {
