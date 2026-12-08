@@ -251,8 +251,8 @@
         </div>
         <p class="card__note">
           Lyden dykker, hver gang stortrommen slår, og kommer op igen imellem. Den spiller på sin egen kanal,
-          <code>.orbit(2)</code>, og stortrommen trykker kanalen ned med <code>.duckorbit(2)</code>. Dybde og tempo
-          sætter du på trommerne.
+          <code>.orbit(2)</code>, og stortrommen trykker kanalen ned med <code>.duckorbit(2)</code>. Hvor dybt den
+          dykker, og hvor hurtigt den kommer op igen, sætter du på trommerne.
         </p>
       </fieldset>
 
