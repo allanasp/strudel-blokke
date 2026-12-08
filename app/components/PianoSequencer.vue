@@ -8,6 +8,7 @@
     HOLD,
     REST,
     barCounts,
+    beatOf,
     chordOf,
     emptyBar,
     headOf,
@@ -301,7 +302,7 @@
                 {
                   'step--now': playing && b === now.bar && i === now.step,
                   'step--long': isLong(bar, i),
-                  'step--beat': i % 4 === 0,
+                  'step--beat': i % beatOf(stepCount) === 0,
                   'step--within': b === sel.bar && i === sel.step
                 }
               ]"
@@ -340,7 +341,7 @@
                   'step--hold': step === HOLD,
                   'step--long': isLong(bar, i),
                   'step--chord': notesIn(step).length > 1,
-                  'step--beat': i % 4 === 0
+                  'step--beat': i % beatOf(stepCount) === 0
                 }
               ]"
               :aria-label="stepLabel(step, b, i)"
@@ -612,6 +613,15 @@
 
   .steps--4 {
     --cols: 4;
+  }
+  .steps--6 {
+    --cols: 6;
+  }
+  .steps--9 {
+    --cols: 9;
+  }
+  .steps--12 {
+    --cols: 12;
   }
   .steps--8 {
     --cols: 8;
@@ -934,6 +944,10 @@
   }
 
   @media (max-width: 820px) {
+    .steps--12 {
+      --cols: 6;
+    }
+
     .seq__hint {
       display: none;
     }

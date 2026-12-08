@@ -3,6 +3,7 @@
      them what they make together: play and stop, the tempo, the mixed views, and the code. */
   import { newOscillator, type OscillatorSettings } from '~/utils/oscillator';
   import { MAX_BPM, MIN_BPM, analyserId, drawIds, programCode, programLines } from '~/utils/program';
+  import { oscillatorsOf, presets, type Preset } from '~/utils/presets';
 
   const MAX_OSCILLATORS = 4;
 
@@ -74,6 +75,20 @@
     activeId.value = osc.id;
   }
 
+  /* A song replaces the whole rack: its oscillators, and its tempo */
+  const song = ref(presets[0]!.id);
+  const current = computed(() => presets.find((p) => p.id === song.value)!);
+  function load(preset: Preset) {
+    song.value = preset.id;
+    const next = oscillatorsOf(preset, nextId);
+    nextId += next.length;
+    oscillators.splice(0, oscillators.length, ...next);
+    for (const id of Object.keys(openCards)) delete openCards[Number(id)];
+    next.forEach((o, i) => (openCards[o.id] = i === 0));
+    activeId.value = next[0]!.id;
+    bpm.value = preset.bpm;
+  }
+
   function remove(id: number) {
     const i = oscillators.findIndex((o) => o.id === id);
     if (i < 0 || oscillators.length === 1) return;
@@ -88,6 +103,29 @@
 <template>
   <div class="rack">
     <div class="rack__cards">
+      <section class="songs" aria-labelledby="songs-title">
+        <div class="songs__row">
+          <h2 id="songs-title" class="songs__title">Sange</h2>
+          <div class="seg" role="radiogroup" aria-labelledby="songs-title">
+            <label v-for="p in presets" :key="p.id" class="seg__item">
+              <input
+                class="seg__radio"
+                type="radio"
+                name="song"
+                :value="p.id"
+                :checked="song === p.id"
+                @change="load(p)"
+              />
+              <span class="seg__face">
+                {{ p.title }}
+                <span v-if="p.by" class="seg__hint">{{ p.by }}</span>
+              </span>
+            </label>
+          </div>
+        </div>
+        <p class="songs__about">{{ current.about }}</p>
+      </section>
+
       <OscillatorCard
         v-for="(osc, i) in oscillators"
         :key="osc.id"
@@ -185,6 +223,33 @@
   .rack__cards {
     display: grid;
     gap: 16px;
+  }
+
+  .songs {
+    display: grid;
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+
+  .songs__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+  }
+
+  .songs__title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    letter-spacing: 0.02em;
+    color: var(--ink-2);
+  }
+
+  .songs__about {
+    margin: 0;
+    max-width: 62ch;
+    color: var(--ink-3);
+    font-size: 15px;
   }
 
   .rack__add {

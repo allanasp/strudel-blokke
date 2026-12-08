@@ -14,6 +14,8 @@ Hver oscillator har:
 - **Gain** (`.gain(0.7)`)
 - **Visning**: Strudels egen scope, spektrum og pianoroll for netop den oscillator (`._scope()`, `._spectrum()`, `._pianoroll()`). De bliver vist på kortet, også når det er foldet sammen. Ved siden af koden står en samlet scope og pianoroll for alle oscillatorer.
 
+**Sange** er færdige opsætninger, du kan starte fra. Den første er åbningen af Debussys *Clair de lune* (1905) i 9/8, med tre stemmer. Noderne er skrevet efter [Mutopia-udgaven](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1778) af Fromont-udgaven fra 1905. Trinene kan nu også være 6, 9 eller 12 pr. takt, til 6/8, 9/8 og 12/8.
+
 **Mellemrum** starter og stopper. **Tempo** sættes i BPM for det hele, 40–240. En takt er fire slag, så koden starter med `setcpm(120/4)`, som i Strudels workshop.
 
 Koden på skærmen er præcis den, der spiller. Kopier den til strudel.cc, så lyder den ens.
