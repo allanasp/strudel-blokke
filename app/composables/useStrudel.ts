@@ -104,11 +104,11 @@ export function useStrudel() {
 
   /* Play one drum right away, when its pad is switched on. At gain 0 it only fetches the
      sample, so the loop has it ready from the first beat. */
-  async function hit(s: string, bank: string, gain: number) {
+  async function hit(s: string, bank: string, gain: number, n = 0) {
     try {
       const st = await load();
       const ctx = st.getAudioContext();
-      await st.superdough({ s, bank, gain }, ctx.currentTime + 0.01, 0.2);
+      await st.superdough({ s, bank, gain, n }, ctx.currentTime + 0.01, 0.2);
     } catch {
       /* A drum that cannot play is not worth an error on screen */
     }

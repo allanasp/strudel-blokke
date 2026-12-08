@@ -126,6 +126,10 @@
         Byg lyd med blokke, og se koden skrive sig selv imens. Hver knap og skyder svarer til én linje
         <a href="https://strudel.cc" target="_blank" rel="noopener">Strudel</a>, så du lærer live coding ved at skrue på lyden.
       </p>
+      <p class="intro__text">
+        Vil du hellere lave beats? Prøv <NuxtLink to="/rytmeboks">Rytmeboksen</NuxtLink>, en trommemaskine med 808'erens
+        lyde og knapper.
+      </p>
     </header>
 
     <SoundRack />
@@ -180,6 +184,7 @@
     </section>
 
     <footer class="foot">
+      <NuxtLink to="/rytmeboks">Rytmeboks, en 808 i browseren</NuxtLink>
       <a href="https://github.com/allanasp/strudel-blokke" target="_blank" rel="noopener">Kildekoden på GitHub</a>
       <a href="https://strudel.cc/workshop/getting-started/" target="_blank" rel="noopener">Strudels egen workshop</a>
       <span>Lyden laves af Strudel (AGPL-3.0).</span>

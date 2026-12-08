@@ -20,6 +20,8 @@ Hver oscillator har:
 
 **Sange** er færdige opsætninger, du kan starte fra. Den første er åbningen af Debussys *Clair de lune* (1905) i 9/8, med tre stemmer. Noderne er skrevet efter [Mutopia-udgaven](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1778) af Fromont-udgaven fra 1905. Den anden er Saties *Gymnopédie nr. 1* (1888) i 3/4, med én oscillator til bas, én til akkorder og én til melodien, skrevet efter [Mutopia-udgaven](https://www.mutopiaproject.org/ftp/SatieE/gymnopedie_1/). Trinene kan nu også være 3, 6, 9 eller 12 pr. takt, til 3/4, 6/8, 9/8 og 12/8.
 
+**Rytmeboks** (`/rytmeboks`) er en trommemaskine bygget som en 808, med tolv lyde, en instrumentvælger og 16 trinknapper. Hver tromme har sin LEVEL-knap og, hvor maskinen har dem, TONE, DECAY, SNAPPY og TUNING. Samplerne er optaget med knapperne i fem stillinger (0, 10, 25, 50 og 75), og knappen vælger den nærmeste med `.n()`. Skiftet over tammerne bytter til conga, claves og maracas. Rytmen har to variationer, A og B, og en fill-in, der tager hver 2., 4., 8. eller 16. takt, skrevet som `"<[…]!3 […]>"`. ACCENT bliver `.velocity()` på alle trommer, og shuffle bliver `.swingBy()`; begge står i `all(x => x…)`. Hver tromme er sit eget mønster: `bd: s("bd ~ ~ ~ bd ~ ~ ~").bank("RolandTR808").n(12).gain(0.8)`. Rytmeboksen er et frit hobbyprojekt og har intet med Roland at gøre.
+
 **Mellemrum** starter og stopper. **Tempo** sættes i BPM for det hele, 40–240. Ved siden af vælger du, hvor mange slag en takt har (2, 3 eller 4), og koden starter med `setcpm(120/4)`, som i Strudels workshop. En vals i 3/4 på 69 slag i minuttet bliver `setcpm(69/3)`.
 
 Koden på skærmen er præcis den, der spiller. Kopier den til strudel.cc, så lyder den ens.
