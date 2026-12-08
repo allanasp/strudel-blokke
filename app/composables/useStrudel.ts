@@ -71,7 +71,7 @@ export function useStrudel() {
       ctx,
       color,
       thickness: 2 * devicePixelRatio,
-      scale: 0.45,
+      scale: 1,
       pos: 0.5,
       id: ANALYSER_ID
     });

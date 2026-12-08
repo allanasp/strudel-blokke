@@ -89,7 +89,8 @@ export function toRunCode(s: OscillatorSettings): string {
   }
   if (s.pianoroll) {
     extra.push(
-      `.pianoroll({ id: ${PIANOROLL_ID}, ctx: window.__blokke.pianoroll, cycles: 2, playhead: 0.5, active: '${note}', inactive: '${ink3}', playheadColor: '${ink}', fill: 1, fillActive: 1 })`
+      /* The pianoroll only draws notes that carry its id as a tag */
+      `.tag(${PIANOROLL_ID}).pianoroll({ id: ${PIANOROLL_ID}, ctx: window.__blokke.pianoroll, cycles: 2, playhead: 0.5, active: '${note}', inactive: '${ink3}', playheadColor: '${ink}', fill: 1, fillActive: 1 })`
     );
   }
   return [base, ...extra.map((e) => `  ${e}`)].join('\n');
