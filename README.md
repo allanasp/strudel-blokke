@@ -14,6 +14,8 @@ Hver oscillator har:
 - **Gain** (`.gain(0.7)`)
 - **Visning**: Strudels egen scope, spektrum og pianoroll for netop den oscillator (`._scope()`, `._spectrum()`, `._pianoroll()`). De bliver vist på kortet, også når det er foldet sammen. Ved siden af koden står en samlet scope og pianoroll for alle oscillatorer.
 
+**Trommer** er en trommemaskine med stortromme, lilletromme, hihat, åben hihat og klap. Hver får en række trin, 8, 12 eller 16 pr. takt, som du tænder og slukker; pilene flytter mellem trinene. Koden bliver ét mønster, `trommer: s("[bd ~]*4, [~ ~ sd ~]*2, [~ hh]*4")`, hvor en række, der gentager sig, skrives kort, og `.bank("RolandTR909")` vælger trommemaskinen: TR-909, TR-808, TR-707 eller LinnDrum. Lydene er de samme som på strudel.cc. **Fjern** tager trommerne væk, og **Tilføj trommer** sætter dem på igen.
+
 **Sange** er færdige opsætninger, du kan starte fra. Den første er åbningen af Debussys *Clair de lune* (1905) i 9/8, med tre stemmer. Noderne er skrevet efter [Mutopia-udgaven](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1778) af Fromont-udgaven fra 1905. Den anden er Saties *Gymnopédie nr. 1* (1888) i 3/4, med én oscillator til bas, én til akkorder og én til melodien, skrevet efter [Mutopia-udgaven](https://www.mutopiaproject.org/ftp/SatieE/gymnopedie_1/). Trinene kan nu også være 3, 6, 9 eller 12 pr. takt, til 3/4, 6/8, 9/8 og 12/8.
 
 **Mellemrum** starter og stopper. **Tempo** sættes i BPM for det hele, 40–240. Ved siden af vælger du, hvor mange slag en takt har (2, 3 eller 4), og koden starter med `setcpm(120/4)`, som i Strudels workshop. En vals i 3/4 på 69 slag i minuttet bliver `setcpm(69/3)`.

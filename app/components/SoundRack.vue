@@ -2,7 +2,8 @@
   /* The rack: the oscillators, each a card that folds out with its own views, and beside
      them what they make together: play and stop, the tempo, the mixed views, and the code. */
   import { newOscillator, type OscillatorSettings } from '~/utils/oscillator';
-  import { MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, programCode, programLines } from '~/utils/program';
+  import { DRUM_ANALYSER_ID, MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, programCode, programLines } from '~/utils/program';
+  import { newDrums, type DrumSettings } from '~/utils/drums';
   import { oscillatorsOf, presets, type Preset } from '~/utils/presets';
 
   const MAX_OSCILLATORS = 4;
@@ -13,6 +14,14 @@
   /* The open card the computer keys play */
   const activeId = ref(1);
 
+  /* The drum machine, one at most; a song without drums has none */
+  const drums = ref<DrumSettings | null>(newDrums());
+  const drumsOpen = ref(true);
+  function addDrums() {
+    drums.value = newDrums();
+    drumsOpen.value = true;
+  }
+
   /* The tempo of the whole rack, in beats per minute, and how many beats make a bar */
   const bpm = ref(120);
   const beats = ref(4);
@@ -21,11 +30,14 @@
   };
 
   const tempo = computed(() => ({ bpm: bpm.value, beats: beats.value }));
-  const lines = computed(() => programLines(oscillators, tempo.value));
-  const code = computed(() => programCode(oscillators, tempo.value));
+  const lines = computed(() => programLines(oscillators, tempo.value, drums.value));
+  const code = computed(() => programCode(oscillators, tempo.value, drums.value));
   const drawn = computed(() => drawIds(oscillators));
   /* The mixed scope adds up the oscillators that play */
-  const mixAnalysers = computed(() => oscillators.filter((o) => !o.muted).map(analyserId));
+  const mixAnalysers = computed(() => [
+    ...oscillators.filter((o) => !o.muted).map(analyserId),
+    ...(drums.value && !drums.value.muted ? [DRUM_ANALYSER_ID] : [])
+  ]);
 
   const { playing, error, play, stop, update } = useStrudel();
 
@@ -90,6 +102,8 @@
     activeId.value = next[0]!.id;
     bpm.value = preset.bpm;
     beats.value = preset.beats;
+    drums.value = preset.drums ? newDrums() : null;
+    drumsOpen.value = false;
   }
 
   function remove(id: number) {
@@ -142,18 +156,28 @@
         @remove="remove(osc.id)"
       />
 
-      <button
-        v-if="oscillators.length < MAX_OSCILLATORS"
-        type="button"
-        class="rack__add"
-        @click="add"
-      >
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-        </svg>
-        Tilføj oscillator
-        <span class="rack__add-hint">så spiller de samtidig</span>
-      </button>
+      <DrumCard v-if="drums" v-model:open="drumsOpen" :settings="drums" :playing="playing" @remove="drums = null" />
+
+      <div class="rack__adds">
+        <button
+          v-if="oscillators.length < MAX_OSCILLATORS"
+          type="button"
+          class="rack__add"
+          @click="add"
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          Tilføj oscillator
+          <span class="rack__add-hint">så spiller de samtidig</span>
+        </button>
+        <button v-if="!drums" type="button" class="rack__add" @click="addDrums">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          Tilføj trommer
+        </button>
+      </div>
     </div>
 
     <aside class="rack__out" aria-label="Lyden og koden">
@@ -212,7 +236,7 @@
       <p v-if="error" class="rack__error" role="alert">{{ error }}</p>
       <p v-else class="rack__hint">
         Koden skriver sig selv, når du ændrer noget. Det, der lige er ændret, lyser blåt. Hver oscillator er sit
-        eget mønster, <code>$:</code>, og de spiller samtidig. Visningerne ovenfor viser dem alle sammen;
+        eget mønster, <code>$:</code>, og de spiller samtidig, også trommerne, <code>trommer: s(…)</code>. Visningerne ovenfor viser dem alle sammen;
         hver oscillator kan få sine egne. Kopier koden til
         <a href="https://strudel.cc" target="_blank" rel="noopener">strudel.cc</a>, så spiller den det samme.
       </p>
@@ -263,7 +287,14 @@
     font-size: 15px;
   }
 
+  .rack__adds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
   .rack__add {
+    flex: 1 1 auto;
     display: flex;
     align-items: center;
     gap: 10px;

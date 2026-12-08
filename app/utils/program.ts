@@ -8,6 +8,7 @@
    patterns in a stack(), each drawing its views on its own card's canvases, and the whole
    stack drawn once more, all together, beside the code. */
 import { calls, chain, viewKeys, type CodeLine, type OscillatorSettings } from './oscillator';
+import { DRUM_LABEL, drumCalls, drumChain, type DrumSettings } from './drums';
 
 export const MIN_BPM = 30;
 export const MAX_BPM = 240;
@@ -21,6 +22,8 @@ export type Tempo = { bpm: number; beats: number };
 export const analyserId = (o: OscillatorSettings) => 10 + o.id;
 const pianorollId = (o: OscillatorSettings) => 100 + o.id;
 const MIX_PIANOROLL_ID = 3;
+/* The drums have one analyser, for their scope and the mixed one */
+export const DRUM_ANALYSER_ID = 9;
 
 /* The canvas a view draws on, found on the page by its key */
 export const canvasKey = (view: 'spectrum' | 'pianoroll', owner: number | 'mix') => `${view}:${owner}`;
@@ -35,15 +38,16 @@ const ink = '#f2ede0';
 const ink3 = '#9a9486';
 const note = '#6b99ff';
 
-const pianoroll = (id: number, ctx: string, bars: number) =>
+const pianoroll = (id: number, ctx: string, bars: number, tagged = true) =>
   /* The pianoroll only draws notes that carry its id as a tag */
-  `.tag(${id}).pianoroll({ id: ${id}, ctx: ${ctx}, cycles: ${Math.max(2, bars)}, playhead: 0.5, active: '${note}', inactive: '${ink3}', playheadColor: '${ink}', fill: 1, fillActive: 1 })`;
+  `${tagged ? `.tag(${id})` : ''}.pianoroll({ id: ${id}, ctx: ${ctx}, cycles: ${Math.max(2, bars)}, playhead: 0.5, active: '${note}', inactive: '${ink3}', playheadColor: '${ink}', fill: 1, fillActive: 1 })`;
 
 /* A card's name as a Strudel label: Øverste stemme becomes øverste_stemme, which Strudel
    reads like $:, so bas: note(…) plays and _bas: is muted. A name that starts with a digit
    gets an o in front, and a name used twice gets a number after. */
-export function labelsOf(oscillators: OscillatorSettings[]): Map<number, string> {
-  const used = new Map<string, number>();
+export function labelsOf(oscillators: OscillatorSettings[], reserved: string[] = []): Map<number, string> {
+  /* A label the drums already have counts as used */
+  const used = new Map<string, number>(reserved.map((r) => [r, 1]));
   const labels = new Map<number, string>();
   for (const o of oscillators) {
     if (!o.name) {
@@ -65,11 +69,15 @@ export function labelsOf(oscillators: OscillatorSettings[]): Map<number, string>
 }
 
 /* The code on screen, line by line */
-export function programLines(oscillators: OscillatorSettings[], tempo: Tempo): CodeLine[] {
-  /* One oscillator that plays is plain note(…); several, a muted one or a named one get
-     a label, $: or its name, and a muted one has _ in front */
-  const labelled = oscillators.length > 1 || oscillators.some((o) => o.muted || o.name);
-  const labels = labelsOf(oscillators);
+export function programLines(
+  oscillators: OscillatorSettings[],
+  tempo: Tempo,
+  drums: DrumSettings | null = null
+): CodeLine[] {
+  /* One oscillator that plays is plain note(…); several, a muted one, a named one or one
+     with drums get a label, $: or its name, and a muted one has _ in front */
+  const labelled = oscillators.length > 1 || !!drums || oscillators.some((o) => o.muted || o.name);
+  const labels = labelsOf(oscillators, drums ? [DRUM_LABEL] : []);
   const head: CodeLine[] = [
     { key: 'tempo', lead: '', method: 'setcpm', arg: tempoArg(tempo) },
     { key: 'tempo:gap', lead: '', method: '', arg: '' }
@@ -86,10 +94,21 @@ export function programLines(oscillators: OscillatorSettings[], tempo: Tempo): C
       for (const k of viewKeys) {
         if (o.views[k]) lines.push({ key: `${o.id}:${k}`, lead: '  .', method: `_${k}`, arg: '' });
       }
-      if (i < oscillators.length - 1) lines.push({ key: `${o.id}:gap`, lead: '', method: '', arg: '' });
+      if (i < oscillators.length - 1 || drums) lines.push({ key: `${o.id}:gap`, lead: '', method: '', arg: '' });
       return lines;
-    })
+    }),
+    drums ? drumLines(drums) : []
   );
+}
+
+/* The drums, trommer: s("bd*4, …").bank(…), and their scope like an oscillator's */
+function drumLines(d: DrumSettings): CodeLine[] {
+  const lines: CodeLine[] = drumCalls(d).map((c, j) => ({
+    ...c,
+    lead: j === 0 ? `${d.muted ? '_' : ''}${DRUM_LABEL}: ` : '  .'
+  }));
+  if (d.scope) lines.push({ key: 'drums:scope', lead: '  .', method: '_scope', arg: '' });
+  return lines;
 }
 
 /* One oscillator as it runs: its sound, its own analyser, and its own views */
@@ -99,20 +118,23 @@ function voice(o: OscillatorSettings) {
     o.views.spectrum
       ? `.spectrum({ id: ${id}, ctx: ${canvas('spectrum', o.id)}, color: '${note}', thickness: 2 })`
       : `.analyze(${id})`,
-    o.views.pianoroll ? pianoroll(pianorollId(o), canvas('pianoroll', o.id), o.bars) : ''
+    o.views.pianoroll ? pianoroll(pianorollId(o), canvas('pianoroll', o.id), o.bars) : '',
+    /* Only notes go in the mixed pianoroll; drums have no pitch to draw */
+    `.tag(${MIX_PIANOROLL_ID})`
   ].filter(Boolean);
   return [chain(o), ...views.map((v) => `  ${v}`)].join('\n');
 }
 
 /* What actually runs */
-export function programCode(oscillators: OscillatorSettings[], tempo: Tempo): string {
+export function programCode(oscillators: OscillatorSettings[], tempo: Tempo, drums: DrumSettings | null = null): string {
   const playing = oscillators.filter((o) => !o.muted);
-  if (playing.length === 0) return `${tempoLine(tempo)}\nsilence`;
+  const voices = playing.map(voice);
+  if (drums && !drums.muted) voices.push(`${drumChain(drums)}\n  .analyze(${DRUM_ANALYSER_ID})`);
+  if (voices.length === 0) return `${tempoLine(tempo)}\nsilence`;
   const indent = (text: string) => text.replace(/^/gm, '  ');
-  const body =
-    playing.length === 1 ? voice(playing[0]!) : `stack(\n${playing.map((o) => indent(voice(o))).join(',\n')}\n)`;
-  const bars = Math.max(...playing.map((o) => o.bars));
-  return [tempoLine(tempo), body, `  ${pianoroll(MIX_PIANOROLL_ID, canvas('pianoroll', 'mix'), bars)}`].join('\n');
+  const body = voices.length === 1 ? voices[0]! : `stack(\n${voices.map(indent).join(',\n')}\n)`;
+  const bars = Math.max(1, ...playing.map((o) => o.bars));
+  return [tempoLine(tempo), body, `  ${pianoroll(MIX_PIANOROLL_ID, canvas('pianoroll', 'mix'), bars, false)}`].join('\n');
 }
 
 /* The drawing loops this program runs; any other loop is ended when it starts */

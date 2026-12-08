@@ -14,6 +14,8 @@ export interface Preset {
   bpm: number;
   /* Beats in a bar, which the tempo counts: 3 in 3/4 and in 9/8 */
   beats: number;
+  /* A plain beat on the drum machine under it */
+  drums?: boolean;
   oscillators: (Partial<Omit<OscillatorSettings, 'id' | 'grid'>> & {
     bars: BarCount;
     stepCount: StepCount;
@@ -54,9 +56,10 @@ export const presets: Preset[] = [
   {
     id: 'start',
     title: 'Start',
-    about: 'En savtak, der spiller et lille riff. Herfra bygger du selv.',
+    about: 'En savtak, der spiller et lille riff over et trommebeat. Herfra bygger du selv.',
     bpm: 120,
     beats: 4,
+    drums: true,
     oscillators: [
       {
         bars: 1,

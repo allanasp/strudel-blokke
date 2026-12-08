@@ -96,6 +96,7 @@
           'Strudel-kode, der skriver sig selv',
           'Scope, spektrum og pianoroll',
           'Op til fire oscillatorer samtidig',
+          'Trommemaskine med TR-909, TR-808, TR-707 og LinnDrum',
           'Tempo i BPM'
         ]
       },
@@ -151,6 +152,7 @@
             <li>Lange toner med <code>@</code> og pauser med <code>~</code></li>
             <li>Op til fire oscillatorer, der spiller samtidig som hver sit <code>$:</code>-mønster</li>
             <li>En vokal pr. takt med <code>.vowel()</code>, så lyden taler</li>
+            <li>Trommer på en TR-909, TR-808, TR-707 eller LinnDrum med <code>s("bd*4")</code> og <code>.bank()</code></li>
             <li>Scope, spektrum og pianoroll for hver lyd og for det hele</li>
           </ul>
         </div>

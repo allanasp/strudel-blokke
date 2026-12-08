@@ -1,5 +1,7 @@
 /* One Strudel engine for the page. It is loaded on the first press of play,
    because browsers only allow sound after a click, and Strudel needs window. */
+import { DRUM_SAMPLES } from '~/utils/drums';
+
 type StrudelModule = typeof import('@strudel/web');
 
 const playing = ref(false);
@@ -16,11 +18,17 @@ async function load() {
     strudel = await import('@strudel/web');
     /* Strudel 1.4.0 closes the context it finds when it sets one up,
        even when that is the same context, so it gets a fresh one here */
-    ready = strudel.initStrudel({ audioContext: context }).then(async () => {
-      await context.resume();
-      /* Its own start-up waits for the next click, so start the effects now */
-      await strudel!.initAudio();
-    });
+    ready = strudel
+      .initStrudel({
+        audioContext: context,
+        /* The drum machines, as strudel.cc has them; without them the synths still play */
+        prebake: () => strudel!.samples(DRUM_SAMPLES).catch(() => undefined)
+      })
+      .then(async () => {
+        await context.resume();
+        /* Its own start-up waits for the next click, so start the effects now */
+        await strudel!.initAudio();
+      });
   }
   await ready;
   return strudel;
@@ -93,6 +101,18 @@ export function useStrudel() {
     }
   }
 
+  /* Play one drum right away, when its pad is switched on. At gain 0 it only fetches the
+     sample, so the loop has it ready from the first beat. */
+  async function hit(s: string, bank: string, gain: number) {
+    try {
+      const st = await load();
+      const ctx = st.getAudioContext();
+      await st.superdough({ s, bank, gain }, ctx.currentTime + 0.01, 0.2);
+    } catch {
+      /* A drum that cannot play is not worth an error on screen */
+    }
+  }
+
   /* Which bar and step are sounding now; -1 when stopped. One bar is one cycle. */
   function currentStep(count: number, bars: number) {
     const none = { bar: -1, step: -1 };
@@ -102,5 +122,5 @@ export function useStrudel() {
     return { bar: Math.floor(t) % bars, step: Math.floor((t % 1) * count) % count };
   }
 
-  return { playing: readonly(playing), error: readonly(error), play, stop, update, wave, preview, currentStep };
+  return { playing: readonly(playing), error: readonly(error), play, stop, update, wave, preview, hit, currentStep };
 }
