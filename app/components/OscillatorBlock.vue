@@ -88,8 +88,6 @@
         :sound="sound"
       />
 
-      <VowelLane v-model:on="settings.vowel" :vowels="settings.vowels" :bars="settings.bars" />
-
       <fieldset class="group">
         <legend class="group__title">Bølgeform</legend>
         <div class="seg">
@@ -135,6 +133,11 @@
         <legend class="group__title">Styrke</legend>
         <RangeControl v-model="settings.gain" label="Gain" :min="0" :max="1.2" :step="0.01" />
       </fieldset>
+
+      <div class="group">
+        <span class="group__title">Ekstra</span>
+        <VowelSetting v-model:on="settings.vowel" :vowels="settings.vowels" :bars="settings.bars" />
+      </div>
 
       <fieldset class="group">
         <legend class="group__title">Visning</legend>

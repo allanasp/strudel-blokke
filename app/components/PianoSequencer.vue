@@ -129,6 +129,8 @@
   /* Typing in a text field, or using a slider's arrows, must not play the piano */
   function ignore(e: KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey) return true;
+    /* While a settings box is open, the keys belong to it */
+    if (document.querySelector('dialog[open]')) return true;
     const t = e.target as HTMLElement | null;
     if (!t) return false;
     if (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return true;
