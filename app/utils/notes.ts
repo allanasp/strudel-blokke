@@ -61,7 +61,8 @@ export function barToMini(steps: string[]): { text: string; single: boolean } {
 /* All bars: one bar is written as it is, several take turns with <>, one per cycle */
 export function gridToMini(grid: string[][], bars: number, count: number): string {
   const written = grid.slice(0, bars).map((bar) => barToMini(bar.slice(0, count)));
-  if (bars === 1) return written[0]!.text;
+  /* Bars that are all the same are written once */
+  if (written.every((w) => w.text === written[0]!.text)) return written[0]!.text;
   return `<${written.map((w) => (w.single ? w.text : `[${w.text}]`)).join(' ')}>`;
 }
 
