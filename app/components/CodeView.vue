@@ -22,7 +22,7 @@
 
   /* The code as text, as it reads on screen, ready to paste into strudel.cc */
   const text = computed(() =>
-    props.lines.map((l) => (l.method ? `${l.lead}${l.method}(${l.arg})` : '')).join('\n')
+    props.lines.map((l) => (l.method ? `${l.lead}${l.method}(${l.arg})${l.tail ?? ''}` : '')).join('\n')
   );
 
   /* A link that opens the code on strudel.cc, the way Strudel shares code itself:
@@ -97,7 +97,7 @@
       v-for="line in props.lines"
       :key="`${line.key}-${flashes[line.key] ?? 0}`"
       :class="['code__line', { 'code__line--changed': flashes[line.key], 'code__line--gap': !line.method }]"
-    ><template v-if="line.method">{{ line.lead }}<span class="code__method">{{ line.method }}</span>(<span class="code__arg">{{ line.arg }}</span>)</template></span></code></pre>
+    ><template v-if="line.method">{{ line.lead }}<span class="code__method">{{ line.method }}</span>(<span class="code__arg">{{ line.arg }}</span>){{ line.tail }}</template></span></code></pre>
   </figure>
 </template>
 

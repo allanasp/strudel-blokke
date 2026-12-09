@@ -4,6 +4,7 @@
   import { gridToMini } from '~/utils/notes';
   import { newOscillator, type FilterType, type OscillatorSettings, type ViewKey, type Waveform } from '~/utils/oscillator';
   import { analyserId } from '~/utils/program';
+  import { filterFnSound, type FilterFnSettings } from '~/utils/filterfn';
   import type { Bilingual } from '~/composables/useLang';
 
   const props = defineProps<{
@@ -12,6 +13,8 @@
     active: boolean;
     canRemove: boolean;
     playing: boolean;
+    /* The filter function block, when the rack has one */
+    fn?: FilterFnSettings | null;
   }>();
   const emit = defineEmits<{ activate: []; remove: [] }>();
   const open = defineModel<boolean>('open', { required: true });
@@ -53,8 +56,7 @@
       sustain: s.sustain,
       release: s.release,
       gain: s.gain,
-      [f]: s.cutoff,
-      [q]: s.resonance
+      ...(props.fn && s.useFn ? filterFnSound(props.fn, s.fnAmount) : { [f]: s.cutoff, [q]: s.resonance })
     };
   });
 
@@ -70,7 +72,13 @@
 
   /* Back to how this oscillator started, keeping its place */
   const reset = () =>
-    Object.assign(s, newOscillator(s.id, props.number - 1), { muted: s.muted, views: { ...s.views }, name: s.name });
+    Object.assign(s, newOscillator(s.id, props.number - 1), {
+      muted: s.muted,
+      views: { ...s.views },
+      name: s.name,
+      useFn: s.useFn,
+      fnAmount: s.fnAmount
+    });
 
   /* A song names its voices, and you can name any card; otherwise it is counted */
   const fallback = computed(() => `Oscillator ${props.number}`);
@@ -215,16 +223,30 @@
 
       <fieldset class="group">
         <legend class="group__title">Filter</legend>
-        <div class="seg">
-          <label v-for="f in filters" :key="f.value" class="seg__item">
-            <input v-model="s.filter" class="seg__radio" type="radio" :name="`${uid}-filter`" :value="f.value" />
-            <span class="seg__face">{{ tx(f.label, lang) }}</span>
+        <div v-if="fn" class="seg">
+          <label class="seg__item">
+            <input v-model="s.useFn" class="seg__radio" type="checkbox" />
+            <span class="seg__face">
+              {{ t('Brug', 'Use') }} <code>.{{ fn.name }}()</code>
+              <span class="seg__hint">{{ t('filterfunktionen', 'the filter function') }}</span>
+            </span>
           </label>
         </div>
-        <div class="grid">
-          <RangeControl v-model="s.cutoff" :label="t('Frekvens', 'Cutoff')" :min="40" :max="16000" log unit="Hz" :digits="0" />
-          <RangeControl v-model="s.resonance" :label="t('Resonans', 'Resonance')" :min="0" :max="30" :step="0.5" :digits="1" />
-        </div>
+        <template v-if="fn && s.useFn">
+          <RangeControl v-model="s.fnAmount" :label="t(`Hvor meget det åbner (x i .${fn.name}(x))`, `How far it opens (x in .${fn.name}(x))`)" :min="0" :max="1" :step="0.01" />
+        </template>
+        <template v-else>
+          <div class="seg">
+            <label v-for="f in filters" :key="f.value" class="seg__item">
+              <input v-model="s.filter" class="seg__radio" type="radio" :name="`${uid}-filter`" :value="f.value" />
+              <span class="seg__face">{{ tx(f.label, lang) }}</span>
+            </label>
+          </div>
+          <div class="grid">
+            <RangeControl v-model="s.cutoff" :label="t('Frekvens', 'Cutoff')" :min="40" :max="16000" log unit="Hz" :digits="0" />
+            <RangeControl v-model="s.resonance" :label="t('Resonans', 'Resonance')" :min="0" :max="30" :step="0.5" :digits="1" />
+          </div>
+        </template>
       </fieldset>
 
       <fieldset class="group">

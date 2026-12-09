@@ -5,6 +5,7 @@
   import { DRUM_ANALYSER_ID, MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, programCode, programLines } from '~/utils/program';
   import { drumKinds, newDrums, type DrumSettings } from '~/utils/drums';
   import { oscillatorsOf, presets, type Preset } from '~/utils/presets';
+  import { newFilterFn, type FilterFnSettings } from '~/utils/filterfn';
 
   const MAX_OSCILLATORS = 4;
   const { t, lang } = useLang();
@@ -24,6 +25,18 @@
     drums.value = newDrums();
     drumsOpen.value = true;
   }
+
+  /* The filter function, one at most. Adding it turns it on for the open oscillator,
+     so it is heard at once. */
+  const filterFn = ref<FilterFnSettings | null>(null);
+  const fnOpen = ref(true);
+  function addFilterFn() {
+    filterFn.value = newFilterFn();
+    fnOpen.value = true;
+    const active = oscillators.find((o) => o.id === activeId.value);
+    if (active) active.useFn = true;
+  }
+  const fnUsers = computed(() => oscillators.filter((o) => o.useFn).length);
 
   /* With drums on the rack, the button opens the card at the drums you can add */
   async function addDrum() {
@@ -45,8 +58,8 @@
   const tempo = computed(() => ({ bpm: bpm.value, beats: beats.value }));
   /* The kick pushes down the oscillators set to pump with it */
   const sidechain = computed(() => oscillators.some((o) => o.sidechain && !o.muted));
-  const lines = computed(() => programLines(oscillators, tempo.value, drums.value, sidechain.value));
-  const code = computed(() => programCode(oscillators, tempo.value, drums.value, sidechain.value));
+  const lines = computed(() => programLines(oscillators, tempo.value, drums.value, sidechain.value, filterFn.value));
+  const code = computed(() => programCode(oscillators, tempo.value, drums.value, sidechain.value, filterFn.value));
   const drawn = computed(() => drawIds(oscillators));
   /* The mixed scope adds up the oscillators that play */
   const mixAnalysers = computed(() => [
@@ -167,6 +180,7 @@
         :playing="playing"
         :active="activeId === osc.id"
         :can-remove="oscillators.length > 1"
+        :fn="filterFn"
         @activate="activeId = osc.id"
         @remove="remove(osc.id)"
       />
@@ -179,6 +193,8 @@
         :sidechain="sidechain"
         @remove="drums = null"
       />
+
+      <FilterCard v-if="filterFn" v-model:open="fnOpen" :settings="filterFn" :users="fnUsers" @remove="filterFn = null" />
 
       <div class="rack__adds">
         <button
@@ -205,6 +221,13 @@
             <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           </svg>
           {{ t('Tilføj trommer', 'Add drums') }}
+        </button>
+        <button v-if="!filterFn" type="button" class="rack__add" @click="addFilterFn">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          {{ t('Tilføj filterfunktion', 'Add filter function') }}
+          <span class="rack__add-hint">{{ t('acid, til genbrug', 'acid, to reuse') }}</span>
         </button>
       </div>
     </div>
