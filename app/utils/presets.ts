@@ -201,5 +201,17 @@ export const presets: Preset[] = [
         views: { scope: false, spectrum: false, pianoroll: true }
       }
     ]
+  },
+  {
+    /* Nothing to start from: one silent oscillator, no drums, 120 BPM in 4/4 */
+    id: 'blank',
+    title: { da: 'Tomt lærred', en: 'Blank canvas' },
+    about: {
+      da: 'Én oscillator uden toner, ingen trommer og ingen filterfunktioner. Spil tonerne ind på klaviaturet, og byg resten op selv.',
+      en: 'One oscillator without notes, no drums and no filter functions. Play the notes in on the keyboard and build the rest yourself.'
+    },
+    bpm: 120,
+    beats: 4,
+    oscillators: [{ bars: 1, stepCount: 8, score: ['~'] }]
   }
 ];

@@ -145,6 +145,11 @@
     beats.value = preset.beats;
     drums.value = preset.drums ? newDrums() : null;
     drumsOpen.value = false;
+    /* A blank canvas starts without filter functions too; a song keeps them to try on it */
+    if (preset.id === 'blank') {
+      filterFns.splice(0);
+      for (const id of Object.keys(fnOpen)) delete fnOpen[Number(id)];
+    }
   }
 
   function remove(id: number) {
