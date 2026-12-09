@@ -13,6 +13,9 @@
 const MATOMO_URL = 'https://matomo.30blackbirds.com/';
 const SITE_ID = '3';
 
+/* Only the live site counts: Vercel previews and local builds stay out of the statistics */
+const LIVE_HOST = 'strudel.allanasp.dk';
+
 type MatomoCommand = [string, ...unknown[]];
 
 /* strudel.allanasp.dk/ Rytmeboks · … */
@@ -25,7 +28,12 @@ declare global {
 }
 
 export default defineNuxtPlugin(() => {
-  if (!import.meta.env.PROD || window.location.pathname.startsWith('/embed/')) return;
+  if (
+    !import.meta.env.PROD ||
+    window.location.hostname !== LIVE_HOST ||
+    window.location.pathname.startsWith('/embed/')
+  )
+    return;
 
   /* matomo.js swaps window._paq for its own object, so always look it up */
   window._paq = window._paq || [];
