@@ -17,6 +17,8 @@ import type { CodeLine } from './oscillator';
 export type FnFilter = 'lp' | 'hp' | 'bp';
 
 export interface FilterFnSettings {
+  /* Which function this is; oscillators point to it by id, so a rename keeps them */
+  id: number;
   /* The name it is called by in the code: .acid(0.5) */
   name: string;
   type: FnFilter;
@@ -32,8 +34,21 @@ export interface FilterFnSettings {
 
 export const DEFAULT_FN_NAME = 'acid';
 
-export const newFilterFn = (): FilterFnSettings => ({
-  name: DEFAULT_FN_NAME,
+/* Names the blocks have registered in this visit. Strudel has them by now, so they are not
+   taken by Strudel itself and may be used again. */
+export const ownFnNames = new Set<string>();
+
+/* A name none of the other functions has: acid, acid2, acid3 … */
+export function freeFnName(taken: string[]) {
+  if (!taken.includes(DEFAULT_FN_NAME)) return DEFAULT_FN_NAME;
+  let n = 2;
+  while (taken.includes(`${DEFAULT_FN_NAME}${n}`)) n++;
+  return `${DEFAULT_FN_NAME}${n}`;
+}
+
+export const newFilterFn = (id: number, name = DEFAULT_FN_NAME): FilterFnSettings => ({
+  id,
+  name,
   type: 'lp',
   cutoff: 200,
   depth: 8,
@@ -65,12 +80,12 @@ const round = (value: number, digits: number) => Number(value.toFixed(digits)).t
 export function filterFnLines(fn: FilterFnSettings): CodeLine[] {
   const m = methods[fn.type];
   return [
-    { key: 'fn:cutoff', lead: `register('${fn.name}', (x, pat) => pat.`, method: m.f, arg: round(fn.cutoff, 0) },
-    { key: 'fn:depth', lead: '  .', method: m.env, arg: `x * ${round(fn.depth, 1)}` },
-    { key: 'fn:attack', lead: '  .', method: m.a, arg: round(fn.attack, 3) },
-    { key: 'fn:decay', lead: '  .', method: m.d, arg: round(fn.decay, 3) },
-    { key: 'fn:sustain', lead: '  .', method: m.s, arg: round(fn.sustain, 2) },
-    { key: 'fn:resonance', lead: '  .', method: m.q, arg: round(fn.resonance, 1), tail: ')' }
+    { key: `fn${fn.id}:cutoff`, lead: `register('${fn.name}', (x, pat) => pat.`, method: m.f, arg: round(fn.cutoff, 0) },
+    { key: `fn${fn.id}:depth`, lead: '  .', method: m.env, arg: `x * ${round(fn.depth, 1)}` },
+    { key: `fn${fn.id}:attack`, lead: '  .', method: m.a, arg: round(fn.attack, 3) },
+    { key: `fn${fn.id}:decay`, lead: '  .', method: m.d, arg: round(fn.decay, 3) },
+    { key: `fn${fn.id}:sustain`, lead: '  .', method: m.s, arg: round(fn.sustain, 2) },
+    { key: `fn${fn.id}:resonance`, lead: '  .', method: m.q, arg: round(fn.resonance, 1), tail: ')' }
   ];
 }
 

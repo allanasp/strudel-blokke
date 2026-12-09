@@ -5,7 +5,7 @@
   import { DRUM_ANALYSER_ID, MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, programCode, programLines } from '~/utils/program';
   import { drumKinds, newDrums, type DrumSettings } from '~/utils/drums';
   import { oscillatorsOf, presets, type Preset } from '~/utils/presets';
-  import { newFilterFn, type FilterFnSettings } from '~/utils/filterfn';
+  import { freeFnName, newFilterFn, type FilterFnSettings } from '~/utils/filterfn';
 
   const MAX_OSCILLATORS = 4;
   const { t, lang } = useLang();
@@ -26,17 +26,30 @@
     drumsOpen.value = true;
   }
 
-  /* The filter function, one at most. Adding it turns it on for the open oscillator,
-     so it is heard at once. */
-  const filterFn = ref<FilterFnSettings | null>(null);
-  const fnOpen = ref(true);
+  /* The filter functions, as many as you like, each with its own name. A new one opens
+     and folds the others; the open oscillator takes it if it has its own filter, so it
+     is heard at once. */
+  const MAX_FILTER_FNS = 8;
+  const filterFns = reactive<FilterFnSettings[]>([]);
+  const fnOpen = reactive<Record<number, boolean>>({});
+  let nextFnId = 1;
   function addFilterFn() {
-    filterFn.value = newFilterFn();
-    fnOpen.value = true;
+    if (filterFns.length >= MAX_FILTER_FNS) return;
+    const fn = newFilterFn(nextFnId++, freeFnName(filterFns.map((x) => x.name)));
+    filterFns.push(fn);
+    for (const id of Object.keys(fnOpen)) fnOpen[Number(id)] = false;
+    fnOpen[fn.id] = true;
     const active = oscillators.find((o) => o.id === activeId.value);
-    if (active) active.useFn = true;
+    if (active && active.fnId === null) active.fnId = fn.id;
   }
-  const fnUsers = computed(() => oscillators.filter((o) => o.useFn).length);
+  /* Taking a function away gives its oscillators back their own filter */
+  function removeFilterFn(id: number) {
+    const i = filterFns.findIndex((x) => x.id === id);
+    if (i >= 0) filterFns.splice(i, 1);
+    delete fnOpen[id];
+    for (const o of oscillators) if (o.fnId === id) o.fnId = null;
+  }
+  const fnUsers = (id: number) => oscillators.filter((o) => o.fnId === id).length;
 
   /* With drums on the rack, the button opens the card at the drums you can add */
   async function addDrum() {
@@ -58,8 +71,8 @@
   const tempo = computed(() => ({ bpm: bpm.value, beats: beats.value }));
   /* The kick pushes down the oscillators set to pump with it */
   const sidechain = computed(() => oscillators.some((o) => o.sidechain && !o.muted));
-  const lines = computed(() => programLines(oscillators, tempo.value, drums.value, sidechain.value, filterFn.value));
-  const code = computed(() => programCode(oscillators, tempo.value, drums.value, sidechain.value, filterFn.value));
+  const lines = computed(() => programLines(oscillators, tempo.value, drums.value, sidechain.value, filterFns));
+  const code = computed(() => programCode(oscillators, tempo.value, drums.value, sidechain.value, filterFns));
   const drawn = computed(() => drawIds(oscillators));
   /* The mixed scope adds up the oscillators that play */
   const mixAnalysers = computed(() => [
@@ -180,7 +193,7 @@
         :playing="playing"
         :active="activeId === osc.id"
         :can-remove="oscillators.length > 1"
-        :fn="filterFn"
+        :fns="filterFns"
         @activate="activeId = osc.id"
         @remove="remove(osc.id)"
       />
@@ -194,7 +207,15 @@
         @remove="drums = null"
       />
 
-      <FilterCard v-if="filterFn" v-model:open="fnOpen" :settings="filterFn" :users="fnUsers" @remove="filterFn = null" />
+      <FilterCard
+        v-for="fn in filterFns"
+        :key="fn.id"
+        v-model:open="fnOpen[fn.id]!"
+        :settings="fn"
+        :users="fnUsers(fn.id)"
+        :taken="filterFns.filter((x) => x.id !== fn.id).map((x) => x.name)"
+        @remove="removeFilterFn(fn.id)"
+      />
 
       <div class="rack__adds">
         <button
@@ -222,12 +243,12 @@
           </svg>
           {{ t('Tilføj trommer', 'Add drums') }}
         </button>
-        <button v-if="!filterFn" type="button" class="rack__add" @click="addFilterFn">
+        <button v-if="filterFns.length < MAX_FILTER_FNS" type="button" class="rack__add" @click="addFilterFn">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           </svg>
           {{ t('Tilføj filterfunktion', 'Add filter function') }}
-          <span class="rack__add-hint">{{ t('acid, til genbrug', 'acid, to reuse') }}</span>
+          <span class="rack__add-hint">{{ filterFns.length ? t('en til, med sit eget navn', 'another, with its own name') : t('acid, til genbrug', 'acid, to reuse') }}</span>
         </button>
       </div>
     </div>

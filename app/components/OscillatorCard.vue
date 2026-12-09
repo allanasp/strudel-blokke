@@ -13,8 +13,8 @@
     active: boolean;
     canRemove: boolean;
     playing: boolean;
-    /* The filter function block, when the rack has one */
-    fn?: FilterFnSettings | null;
+    /* The filter function blocks on the rack */
+    fns?: FilterFnSettings[];
   }>();
   const emit = defineEmits<{ activate: []; remove: [] }>();
   const open = defineModel<boolean>('open', { required: true });
@@ -46,6 +46,8 @@
     hpf: ['hcutoff', 'hresonance'],
     bpf: ['bandf', 'bandq']
   };
+  /* The filter function it uses, if any */
+  const fn = computed(() => props.fns?.find((x) => x.id === s.fnId) ?? null);
   const sound = computed(() => {
     const [f, q] = filterKeys[s.filter];
     return {
@@ -56,7 +58,7 @@
       sustain: s.sustain,
       release: s.release,
       gain: s.gain,
-      ...(props.fn && s.useFn ? filterFnSound(props.fn, s.fnAmount) : { [f]: s.cutoff, [q]: s.resonance })
+      ...(fn.value ? filterFnSound(fn.value, s.fnAmount) : { [f]: s.cutoff, [q]: s.resonance })
     };
   });
 
@@ -76,7 +78,7 @@
       muted: s.muted,
       views: { ...s.views },
       name: s.name,
-      useFn: s.useFn,
+      fnId: s.fnId,
       fnAmount: s.fnAmount
     });
 
@@ -223,16 +225,17 @@
 
       <fieldset class="group">
         <legend class="group__title">Filter</legend>
-        <div v-if="fn" class="seg">
+        <div v-if="fns?.length" class="seg" role="radiogroup" :aria-label="t('Hvilket filter', 'Which filter')">
           <label class="seg__item">
-            <input v-model="s.useFn" class="seg__radio" type="checkbox" />
-            <span class="seg__face">
-              {{ t('Brug', 'Use') }} <code>.{{ fn.name }}()</code>
-              <span class="seg__hint">{{ t('filterfunktionen', 'the filter function') }}</span>
-            </span>
+            <input v-model="s.fnId" class="seg__radio" type="radio" :name="`${uid}-fn`" :value="null" />
+            <span class="seg__face">{{ t('Sit eget', 'Its own') }}</span>
+          </label>
+          <label v-for="x in fns" :key="x.id" class="seg__item">
+            <input v-model="s.fnId" class="seg__radio" type="radio" :name="`${uid}-fn`" :value="x.id" />
+            <span class="seg__face"><code>.{{ x.name }}()</code></span>
           </label>
         </div>
-        <template v-if="fn && s.useFn">
+        <template v-if="fn">
           <RangeControl v-model="s.fnAmount" :label="t(`Hvor meget det åbner (x i .${fn.name}(x))`, `How far it opens (x in .${fn.name}(x))`)" :min="0" :max="1" :step="0.01" />
         </template>
         <template v-else>

@@ -75,7 +75,7 @@ export function programLines(
   tempo: Tempo,
   drums: DrumSettings | null = null,
   sidechain = false,
-  fn: FilterFnSettings | null = null
+  fns: FilterFnSettings[] = []
 ): CodeLine[] {
   /* One oscillator that plays is plain note(…); several, a muted one, a named one or one
      with drums get a label, $: or its name, and a muted one has _ in front */
@@ -84,13 +84,12 @@ export function programLines(
   const head: CodeLine[] = [
     { key: 'tempo', lead: '', method: 'setcpm', arg: tempoArg(tempo) },
     { key: 'tempo:gap', lead: '', method: '', arg: '' },
-    /* The filter function is made before the oscillators that call it */
-    ...(fn ? [...filterFnLines(fn), { key: 'fn:gap', lead: '', method: '', arg: '' }] : [])
+    /* The filter functions are made before the oscillators that call them */
+    ...fns.flatMap((fn) => [...filterFnLines(fn), { key: `fn${fn.id}:gap`, lead: '', method: '', arg: '' }])
   ];
-  const fnName = fn?.name ?? null;
   return head.concat(
     oscillators.flatMap((o, i) => {
-      const lines: CodeLine[] = calls(o, fnName).map((c, j) => ({
+      const lines: CodeLine[] = calls(o, fns).map((c, j) => ({
         key: `${o.id}:${c.key}`,
         lead: j === 0 ? (labelled ? `${o.muted ? '_' : ''}${labels.get(o.id)}: ` : '') : '  .',
         method: c.method,
@@ -120,7 +119,7 @@ function drumLines(d: DrumSettings, sidechain: boolean): CodeLine[] {
 }
 
 /* One oscillator as it runs: its sound, its own analyser, and its own views */
-function voice(o: OscillatorSettings, fnName: string | null) {
+function voice(o: OscillatorSettings, fns: FilterFnSettings[]) {
   const id = analyserId(o);
   const views = [
     o.views.spectrum
@@ -130,7 +129,7 @@ function voice(o: OscillatorSettings, fnName: string | null) {
     /* Only notes go in the mixed pianoroll; drums have no pitch to draw */
     `.tag(${MIX_PIANOROLL_ID})`
   ].filter(Boolean);
-  return [chain(o, fnName), ...views.map((v) => `  ${v}`)].join('\n');
+  return [chain(o, fns), ...views.map((v) => `  ${v}`)].join('\n');
 }
 
 /* What actually runs */
@@ -139,14 +138,14 @@ export function programCode(
   tempo: Tempo,
   drums: DrumSettings | null = null,
   sidechain = false,
-  fn: FilterFnSettings | null = null
+  fns: FilterFnSettings[] = []
 ): string {
   const playing = oscillators.filter((o) => !o.muted);
-  const voices = playing.map((o) => voice(o, fn?.name ?? null));
+  const voices = playing.map((o) => voice(o, fns));
   if (drums && !drums.muted) {
     for (const v of drumVoices(drums, sidechain)) voices.push(`${voiceChain(v)}\n  .analyze(${DRUM_ANALYSER_ID})`);
   }
-  const head = fn ? [tempoLine(tempo), filterFnCode(fn)] : [tempoLine(tempo)];
+  const head = [tempoLine(tempo), ...fns.map(filterFnCode)];
   if (voices.length === 0) return [...head, 'silence'].join('\n');
   const indent = (text: string) => text.replace(/^/gm, '  ');
   const body = voices.length === 1 ? voices[0]! : `stack(\n${voices.map(indent).join(',\n')}\n)`;
