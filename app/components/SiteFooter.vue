@@ -4,6 +4,7 @@
   const { t, path } = useLang();
   const route = useRoute();
   const onRhythm = computed(() => route.path.endsWith('/rytmeboks'));
+  const onSymbols = computed(() => route.path.endsWith('/symboler'));
   const ISSUES = 'https://github.com/allanasp/strudel-blokke/issues/new';
 </script>
 
@@ -12,6 +13,7 @@
     <div class="foot__links">
       <NuxtLink v-if="onRhythm" :to="path('/')">{{ t('Synthen med klaviatur', 'The synth with a keyboard') }}</NuxtLink>
       <NuxtLink v-else :to="path('/rytmeboks')">{{ t('Rytmeboks, en 808 i browseren', 'Rytmeboks, an 808 in the browser') }}</NuxtLink>
+      <NuxtLink v-if="!onSymbols" :to="path('/symboler')">{{ t('Snydeark til symbolerne', 'Cheat sheet for the symbols') }}</NuxtLink>
       <a href="https://github.com/allanasp/strudel-blokke" target="_blank" rel="noopener">{{ t('Kildekoden på GitHub', 'Source code on GitHub') }}</a>
       <a href="https://strudel.cc/workshop/getting-started/" target="_blank" rel="noopener">{{ t('Strudels egen workshop', 'Strudel’s own workshop') }}</a>
       <a href="https://allanasp.dk/lab" target="_blank" rel="noopener">{{ t('Flere lab-projekter', 'More lab projects') }}</a>
