@@ -155,6 +155,10 @@
           t(", en trommemaskine med 808'erens lyde og knapper.", ', a drum machine with the sounds and knobs of the 808.')
         }}
       </p>
+      <p class="intro__text">
+        {{ t('Undrer du dig over ~, [ ] og < > i koden? Se', 'Wondering about ~, [ ] and < > in the code? See') }}
+        <NuxtLink :to="path('/symboler')">{{ t('snydearket til symbolerne', 'the cheat sheet for the symbols') }}</NuxtLink>.
+      </p>
     </header>
 
     <SoundRack />

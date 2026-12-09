@@ -8,6 +8,7 @@
    patterns in a stack(), each drawing its views on its own card's canvases, and the whole
    stack drawn once more, all together, beside the code. */
 import { calls, chain, viewKeys, type CodeLine, type OscillatorSettings } from './oscillator';
+import { filterFnCode, filterFnLines, type FilterFnSettings } from './filterfn';
 import { DRUM_LABEL, KICK_LABEL, drumVoices, voiceChain, type DrumSettings } from './drums';
 
 export const MIN_BPM = 30;
@@ -73,7 +74,8 @@ export function programLines(
   oscillators: OscillatorSettings[],
   tempo: Tempo,
   drums: DrumSettings | null = null,
-  sidechain = false
+  sidechain = false,
+  fn: FilterFnSettings | null = null
 ): CodeLine[] {
   /* One oscillator that plays is plain note(…); several, a muted one, a named one or one
      with drums get a label, $: or its name, and a muted one has _ in front */
@@ -81,11 +83,14 @@ export function programLines(
   const labels = labelsOf(oscillators, drums ? [DRUM_LABEL, KICK_LABEL] : []);
   const head: CodeLine[] = [
     { key: 'tempo', lead: '', method: 'setcpm', arg: tempoArg(tempo) },
-    { key: 'tempo:gap', lead: '', method: '', arg: '' }
+    { key: 'tempo:gap', lead: '', method: '', arg: '' },
+    /* The filter function is made before the oscillators that call it */
+    ...(fn ? [...filterFnLines(fn), { key: 'fn:gap', lead: '', method: '', arg: '' }] : [])
   ];
+  const fnName = fn?.name ?? null;
   return head.concat(
     oscillators.flatMap((o, i) => {
-      const lines: CodeLine[] = calls(o).map((c, j) => ({
+      const lines: CodeLine[] = calls(o, fnName).map((c, j) => ({
         key: `${o.id}:${c.key}`,
         lead: j === 0 ? (labelled ? `${o.muted ? '_' : ''}${labels.get(o.id)}: ` : '') : '  .',
         method: c.method,
@@ -115,7 +120,7 @@ function drumLines(d: DrumSettings, sidechain: boolean): CodeLine[] {
 }
 
 /* One oscillator as it runs: its sound, its own analyser, and its own views */
-function voice(o: OscillatorSettings) {
+function voice(o: OscillatorSettings, fnName: string | null) {
   const id = analyserId(o);
   const views = [
     o.views.spectrum
@@ -125,7 +130,7 @@ function voice(o: OscillatorSettings) {
     /* Only notes go in the mixed pianoroll; drums have no pitch to draw */
     `.tag(${MIX_PIANOROLL_ID})`
   ].filter(Boolean);
-  return [chain(o), ...views.map((v) => `  ${v}`)].join('\n');
+  return [chain(o, fnName), ...views.map((v) => `  ${v}`)].join('\n');
 }
 
 /* What actually runs */
@@ -133,18 +138,20 @@ export function programCode(
   oscillators: OscillatorSettings[],
   tempo: Tempo,
   drums: DrumSettings | null = null,
-  sidechain = false
+  sidechain = false,
+  fn: FilterFnSettings | null = null
 ): string {
   const playing = oscillators.filter((o) => !o.muted);
-  const voices = playing.map(voice);
+  const voices = playing.map((o) => voice(o, fn?.name ?? null));
   if (drums && !drums.muted) {
     for (const v of drumVoices(drums, sidechain)) voices.push(`${voiceChain(v)}\n  .analyze(${DRUM_ANALYSER_ID})`);
   }
-  if (voices.length === 0) return `${tempoLine(tempo)}\nsilence`;
+  const head = fn ? [tempoLine(tempo), filterFnCode(fn)] : [tempoLine(tempo)];
+  if (voices.length === 0) return [...head, 'silence'].join('\n');
   const indent = (text: string) => text.replace(/^/gm, '  ');
   const body = voices.length === 1 ? voices[0]! : `stack(\n${voices.map(indent).join(',\n')}\n)`;
   const bars = Math.max(1, ...playing.map((o) => o.bars));
-  return [tempoLine(tempo), body, `  ${pianoroll(MIX_PIANOROLL_ID, canvas('pianoroll', 'mix'), bars, false)}`].join('\n');
+  return [...head, body, `  ${pianoroll(MIX_PIANOROLL_ID, canvas('pianoroll', 'mix'), bars, false)}`].join('\n');
 }
 
 /* The drawing loops this program runs; any other loop is ended when it starts */
