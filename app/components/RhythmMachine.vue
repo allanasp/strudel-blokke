@@ -304,7 +304,7 @@
               <strong>{{ nameOf(selected) }}</strong> {{ t('i', 'in') }} {{ editLabels[editing] }}
               <span v-if="selected === 'ac'"> · {{ t('tryk de trin, der skal slå hårdere', 'press the steps that should hit harder') }}</span>
             </p>
-            <div class="steps__keys" :style="{ gridTemplateColumns: `repeat(${m.steps}, 1fr)` }" role="group" :aria-label="t(`Trin for ${tx(current.name, 'da')} i ${editLabels[editing]}`, `Steps for ${tx(current.name, 'en')} in ${editLabels[editing]}`)">
+            <div :class="['steps__keys', `steps__keys--${m.steps}`]" role="group" :aria-label="t(`Trin for ${tx(current.name, 'da')} i ${editLabels[editing]}`, `Steps for ${tx(current.name, 'en')} in ${editLabels[editing]}`)">
               <button
                 v-for="i in m.steps"
                 :key="i"
@@ -721,6 +721,10 @@
     gap: 8px;
   }
 
+  .steps__keys--12 {
+    grid-template-columns: repeat(12, 1fr);
+  }
+
   .step {
     display: grid;
     justify-items: center;
@@ -778,6 +782,146 @@
 
   .step--here {
     filter: brightness(1.15);
+  }
+
+  /* A phone: the panel is one column instead of a 1080 px wide machine. The display and
+     the master knobs, the selector, the strip of the chosen drum only, the modes, the
+     steps in two rows, and Start last. Every key is at least 24 px for a finger. */
+  @media (max-width: 700px) {
+    .box__scroll {
+      overflow-x: visible;
+      padding-bottom: 0;
+    }
+
+    .panel {
+      min-width: 0;
+      padding: 16px 14px 18px;
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.08),
+        0 0 0 4px #0f0e0d;
+    }
+
+    .panel__head {
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      margin-bottom: 14px;
+    }
+
+    .panel__brand {
+      font-size: 30px;
+    }
+
+    .panel__sub {
+      font-size: 13px;
+    }
+
+    .panel__top,
+    .panel__bottom {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 18px;
+    }
+
+    .side__knobs {
+      justify-content: space-around;
+    }
+
+    .dial__ring {
+      width: 250px;
+      height: 250px;
+    }
+
+    .dial__knob {
+      inset: 70px;
+    }
+
+    .dial__place {
+      min-width: 36px;
+      min-height: 28px;
+      font-size: 12px;
+    }
+
+    .lcd__arrow {
+      min-width: 30px;
+      min-height: 40px;
+    }
+
+    /* Only the chosen drum's strip, its knobs side by side */
+    .strips {
+      grid-template-columns: minmax(0, 1fr);
+      border-left: 0;
+      border-top: 1px solid #3a3833;
+      padding-top: 14px;
+    }
+
+    .strip {
+      display: none;
+    }
+
+    .strip--on {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: center;
+      gap: 12px 16px;
+      padding: 0;
+      border-right: 0;
+    }
+
+    .strip__space {
+      display: none;
+    }
+
+    .strip__plate {
+      flex-basis: 100%;
+      order: -1;
+      min-height: 32px;
+      font-size: 14px;
+    }
+
+    /* The modes and the steps share one column: the modes, the steps, then Start */
+    .panel__bottom {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modes {
+      display: contents;
+    }
+
+    .modes__group,
+    .modes__tools {
+      flex-wrap: wrap;
+    }
+
+    .modes__key,
+    .modes__tool {
+      min-width: 36px;
+      min-height: 32px;
+    }
+
+    .steps {
+      order: 1;
+    }
+
+    .start {
+      order: 2;
+      margin-top: 0;
+    }
+
+    .steps__keys {
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+    }
+
+    .steps__keys--12 {
+      grid-template-columns: repeat(6, 1fr);
+    }
+
+    .step {
+      min-height: 64px;
+      gap: 8px;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

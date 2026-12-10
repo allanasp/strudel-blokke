@@ -89,6 +89,9 @@
     timer = setTimeout(() => update(now, drawn.value), 60);
   });
 
+  /* Whether the views and the code show on a phone; on a wider screen they always do */
+  const codeShown = ref(false);
+
   const toggle = () => (playing.value ? stop() : play(code.value, drawn.value));
 
   /* Space starts and stops, wherever you are on the page, except while typing */
@@ -300,6 +303,18 @@
         </div>
       </div>
 
+      <!-- On a phone the views and the code fold away under this button, so the blocks have room -->
+      <button
+        type="button"
+        class="rack__more-toggle"
+        :aria-expanded="codeShown"
+        aria-controls="rack-more"
+        @click="codeShown = !codeShown"
+      >
+        {{ codeShown ? t('Skjul koden', 'Hide the code') : t('Vis koden', 'Show the code') }}
+      </button>
+
+      <div id="rack-more" :class="['rack__more', { 'rack__more--shown': codeShown }]">
       <!-- Everything together: the waves added up, and all the notes -->
       <StrudelViews
         owner="mix"
@@ -311,6 +326,7 @@
         :waveform="firstWave"
       />
       <CodeView :lines="lines" />
+      </div>
       <p v-if="error" class="rack__error" role="alert">{{ error }}</p>
       <p v-else-if="lang === 'en'" class="rack__hint">
         The code writes itself as you change things. What just changed lights up blue. Each oscillator is its
@@ -408,6 +424,16 @@
     top: 24px;
     display: grid;
     gap: 16px;
+  }
+
+  .rack__more {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .rack__more-toggle {
+    display: none;
   }
 
   .rack__transport {
@@ -601,6 +627,33 @@
     .rack__out :deep(.code__label),
     .rack__hint {
       display: none;
+    }
+
+    .rack__more {
+      gap: 10px;
+    }
+
+    .rack__more:not(.rack__more--shown) {
+      display: none;
+    }
+
+    .rack__more-toggle {
+      display: block;
+      justify-self: start;
+      min-height: 32px;
+      padding: 0 14px;
+      border: 1px solid rgb(242 237 224 / 0.3);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink-2);
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .rack__more-toggle:focus-visible {
+      outline: 2px solid var(--note);
+      outline-offset: 2px;
     }
 
     .rack__out :deep(.code__pre) {

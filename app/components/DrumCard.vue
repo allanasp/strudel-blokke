@@ -399,6 +399,8 @@
 
   .card__body {
     display: grid;
+    /* One column that may be narrower than its content, so a phone does not scroll sideways */
+    grid-template-columns: minmax(0, 1fr);
     gap: 32px;
     padding: 16px 24px 32px;
   }
