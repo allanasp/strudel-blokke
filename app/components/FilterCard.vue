@@ -2,10 +2,11 @@
   /* The filter function block: a filter with its own envelope, under a name of your own.
      register() makes it a function, and every oscillator that turns it on calls it with
      its own x, like .acid(0.5), so one sound can be shared and tuned in one place. */
-  import { validFnName, newFilterFn, type FilterFnSettings, type FnFilter } from '~/utils/filterfn';
+  import { ownFnNames, validFnName, newFilterFn, type FilterFnSettings, type FnFilter } from '~/utils/filterfn';
   import type { Bilingual } from '~/composables/useLang';
 
-  const props = defineProps<{ settings: FilterFnSettings; users: number }>();
+  /* taken: the names the other filter functions have */
+  const props = defineProps<{ settings: FilterFnSettings; users: number; taken: string[] }>();
   const emit = defineEmits<{ remove: [] }>();
   const open = defineModel<boolean>('open', { required: true });
 
@@ -22,7 +23,7 @@
   /* The name is checked before it is used: it must be a name JavaScript allows, and not
      one Strudel already has, or register() would write over lpf, gain or the like */
   const draft = ref(f.name);
-  const ownNames = new Set([f.name]);
+  ownFnNames.add(f.name);
   const nameError = ref('');
   watch(
     () => f.name,
@@ -38,9 +39,16 @@
       );
       return;
     }
-    /* A name this block made before is in Strudel by now, and may be used again */
+    if (props.taken.includes(name)) {
+      nameError.value = t(
+        `En anden filterfunktion hedder allerede ${name}.`,
+        `Another filter function is already called ${name}.`
+      );
+      return;
+    }
+    /* A name a block made before is in Strudel by now, and may be used again */
     const { silence } = await import('@strudel/web');
-    if (!ownNames.has(name) && name in (silence as object)) {
+    if (!ownFnNames.has(name) && name in (silence as object)) {
       nameError.value = t(
         `Strudel har allerede en funktion, der hedder ${name}. Vælg et andet navn.`,
         `Strudel already has a function called ${name}. Pick another name.`
@@ -48,11 +56,11 @@
       return;
     }
     nameError.value = '';
-    ownNames.add(name);
+    ownFnNames.add(name);
     f.name = name;
   }
 
-  const reset = () => Object.assign(f, newFilterFn(), { name: f.name });
+  const reset = () => Object.assign(f, newFilterFn(f.id, f.name));
 </script>
 
 <template>

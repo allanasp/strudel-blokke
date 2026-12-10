@@ -5,6 +5,7 @@ export type FilterType = 'lpf' | 'hpf' | 'bpf';
 
 import { MAX_BARS, emptyBar, gridToMini, type BarCount, type StepCount } from './notes';
 import { DUCK_ORBIT } from './drums';
+import type { FilterFnSettings } from './filterfn';
 
 export const vowelNames = ['a', 'e', 'i', 'o', 'u'] as const;
 export type Vowel = (typeof vowelNames)[number];
@@ -39,8 +40,9 @@ export interface OscillatorSettings {
   filter: FilterType;
   cutoff: number;
   resonance: number;
-  /* Use the filter function block instead of its own filter, with this x from 0 to 1 */
-  useFn: boolean;
+  /* The filter function it uses instead of its own filter, by id, with this x from 0 to 1;
+     null for its own filter */
+  fnId: number | null;
   fnAmount: number;
   gain: number;
   /* Sidechain: it plays on its own orbit, which the kick pushes down, so it pumps */
@@ -73,7 +75,7 @@ export const defaultOscillator: OscillatorSettings = {
   filter: 'lpf',
   cutoff: 1200,
   resonance: 6,
-  useFn: false,
+  fnId: null,
   fnAmount: 0.5,
   gain: 0.7,
   sidechain: false,
@@ -119,11 +121,11 @@ export interface CodeLine {
 }
 
 /* The calls that make one oscillator's sound, one per setting. With the filter function
-   block on the rack (its name given), an oscillator that uses it calls it instead of its
-   own filter. */
-export function calls(s: OscillatorSettings, fnName: string | null = null) {
+   blocks on the rack, an oscillator that uses one calls it by name instead of its own filter. */
+export function calls(s: OscillatorSettings, fns: FilterFnSettings[] = []) {
+  const fnName = fns.find((f) => f.id === s.fnId)?.name;
   const filter =
-    fnName && s.useFn
+    fnName
       ? [{ key: 'fn', method: fnName, arg: round(s.fnAmount, 2) }]
       : [
           { key: 'cutoff', method: s.filter, arg: round(s.cutoff, 0) },
@@ -145,7 +147,7 @@ export function calls(s: OscillatorSettings, fnName: string | null = null) {
 }
 
 /* One oscillator as a chain of calls: note("…").s("…")… */
-export function chain(s: OscillatorSettings, fnName: string | null = null): string {
-  const [first, ...rest] = calls(s, fnName);
+export function chain(s: OscillatorSettings, fns: FilterFnSettings[] = []): string {
+  const [first, ...rest] = calls(s, fns);
   return [`${first!.method}(${first!.arg})`, ...rest.map((l) => `  .${l.method}(${l.arg})`)].join('\n');
 }
