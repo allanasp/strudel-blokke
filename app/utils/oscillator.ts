@@ -6,6 +6,7 @@ export type FilterType = 'lpf' | 'hpf' | 'bpf';
 import { MAX_BARS, emptyBar, gridToMini, type BarCount, type StepCount } from './notes';
 import { DUCK_ORBIT } from './drums';
 import type { FilterFnSettings } from './filterfn';
+import type { UserSample } from './samples';
 
 export const vowelNames = ['a', 'e', 'i', 'o', 'u'] as const;
 export type Vowel = (typeof vowelNames)[number];
@@ -28,6 +29,8 @@ export interface OscillatorSettings {
   bars: BarCount;
   stepCount: StepCount;
   waveform: Waveform;
+  /* A sample of your own it plays instead of the waveform, by id; null for the waveform */
+  sampleId: number | null;
   /* A vowel filter that makes the sound talk; one vowel per bar */
   vowel: boolean;
   vowels: Vowel[];
@@ -65,6 +68,7 @@ export const defaultOscillator: OscillatorSettings = {
   bars: 1,
   stepCount: 8,
   waveform: 'sawtooth',
+  sampleId: null,
   vowel: false,
   vowels: ['a', 'e', 'i', 'o'],
   attack: 0.01,
@@ -118,12 +122,16 @@ export interface CodeLine {
   arg: string;
   /* What comes after the call's ), like the ) that closes a register(…) */
   tail?: string;
+  /* A line that is only a comment, // and this text */
+  comment?: string;
 }
 
 /* The calls that make one oscillator's sound, one per setting. With the filter function
-   blocks on the rack, an oscillator that uses one calls it by name instead of its own filter. */
-export function calls(s: OscillatorSettings, fns: FilterFnSettings[] = []) {
+   blocks on the rack, an oscillator that uses one calls it by name instead of its own filter,
+   and one that plays a sample of your own has its name in s(…) instead of the waveform's. */
+export function calls(s: OscillatorSettings, fns: FilterFnSettings[] = [], samples: UserSample[] = []) {
   const fnName = fns.find((f) => f.id === s.fnId)?.name;
+  const sound = samples.find((x) => x.id === s.sampleId)?.name ?? s.waveform;
   const filter =
     fnName
       ? [{ key: 'fn', method: fnName, arg: round(s.fnAmount, 2) }]
@@ -133,7 +141,7 @@ export function calls(s: OscillatorSettings, fns: FilterFnSettings[] = []) {
         ];
   return [
     { key: 'grid', method: 'note', arg: JSON.stringify(gridToMini(s.grid, s.bars, s.stepCount)) },
-    { key: 'waveform', method: 's', arg: JSON.stringify(s.waveform) },
+    { key: 'waveform', method: 's', arg: JSON.stringify(sound) },
     ...(s.vowel ? [{ key: 'vowels', method: 'vowel', arg: JSON.stringify(vowelsToMini(s.vowels, s.bars)) }] : []),
     { key: 'attack', method: 'attack', arg: round(s.attack, 3) },
     { key: 'decay', method: 'decay', arg: round(s.decay, 3) },
@@ -147,7 +155,7 @@ export function calls(s: OscillatorSettings, fns: FilterFnSettings[] = []) {
 }
 
 /* One oscillator as a chain of calls: note("…").s("…")… */
-export function chain(s: OscillatorSettings, fns: FilterFnSettings[] = []): string {
-  const [first, ...rest] = calls(s, fns);
+export function chain(s: OscillatorSettings, fns: FilterFnSettings[] = [], samples: UserSample[] = []): string {
+  const [first, ...rest] = calls(s, fns, samples);
   return [`${first!.method}(${first!.arg})`, ...rest.map((l) => `  .${l.method}(${l.arg})`)].join('\n');
 }
