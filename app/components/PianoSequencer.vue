@@ -485,6 +485,7 @@
 <style scoped>
   .seq {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
 
@@ -512,6 +513,7 @@
 
   .seq__group {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
   }
