@@ -278,6 +278,16 @@
           {{ playing ? t('Stop', 'Stop') : t('Spil', 'Play') }}
           <kbd class="rack__key">{{ t('Mellemrum', 'Space') }}</kbd>
         </button>
+        <!-- On a phone the views and the code fold away under this button, so the blocks have room -->
+        <button
+          type="button"
+          class="rack__more-toggle"
+          :aria-expanded="codeShown"
+          aria-controls="rack-more"
+          @click="codeShown = !codeShown"
+        >
+          {{ codeShown ? t('Skjul koden', 'Hide the code') : t('Vis koden', 'Show the code') }}
+        </button>
         <div class="bpm" role="group" aria-label="Tempo">
           <button type="button" class="bpm__step" :aria-label="t('Langsommere', 'Slower')" :disabled="bpm <= MIN_BPM" @click="setBpm(bpm - 1)">−</button>
           <label class="bpm__field">
@@ -302,17 +312,6 @@
           </label>
         </div>
       </div>
-
-      <!-- On a phone the views and the code fold away under this button, so the blocks have room -->
-      <button
-        type="button"
-        class="rack__more-toggle"
-        :aria-expanded="codeShown"
-        aria-controls="rack-more"
-        @click="codeShown = !codeShown"
-      >
-        {{ codeShown ? t('Skjul koden', 'Hide the code') : t('Vis koden', 'Show the code') }}
-      </button>
 
       <div id="rack-more" :class="['rack__more', { 'rack__more--shown': codeShown }]">
       <!-- Everything together: the waves added up, and all the notes -->
@@ -637,9 +636,13 @@
       display: none;
     }
 
+    /* Spil and the toggle share the first row, the tempo the second */
+    .rack__transport .bpm {
+      order: 1;
+    }
+
     .rack__more-toggle {
       display: block;
-      justify-self: start;
       min-height: 32px;
       padding: 0 14px;
       border: 1px solid rgb(242 237 224 / 0.3);
