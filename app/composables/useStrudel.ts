@@ -12,6 +12,17 @@ let strudel: StrudelModule | null = null;
 let ready: Promise<StrudelModule> | null = null;
 /* The drawing loops the running code started */
 let drawing: number[] = [];
+/* Your own samples, as a sample map, and the one Strudel was last given */
+let sampleMap: Record<string, Record<string, string[]>> = {};
+let given = '{}';
+
+/* Strudel learns new or changed samples before it plays them */
+async function giveSamples(s: StrudelModule) {
+  const now = JSON.stringify(sampleMap);
+  if (now === given) return;
+  given = now;
+  if (Object.keys(sampleMap).length) await s.samples(sampleMap);
+}
 
 function load(): Promise<StrudelModule> {
   if (!ready) {
@@ -48,6 +59,7 @@ async function run(code: string, ids: number[]) {
     /* A view that was turned off, or an oscillator taken away, stops drawing */
     endDrawing(drawing.filter((id) => !ids.includes(id)));
     drawing = ids;
+    await giveSamples(s);
     await s.evaluate(code);
     error.value = '';
   } catch (e) {
@@ -66,6 +78,11 @@ export function useStrudel() {
     strudel?.hush();
     endDrawing(drawing);
     drawing = [];
+  }
+
+  /* The samples of your own Strudel can play, by name */
+  function setSamples(map: Record<string, Record<string, string[]>>) {
+    sampleMap = map;
   }
 
   /* While it plays, every change is played at once */
@@ -95,6 +112,7 @@ export function useStrudel() {
   async function preview(midi: number, sound: Record<string, string | number>) {
     try {
       const s = await load();
+      await giveSamples(s);
       const ctx = s.getAudioContext();
       await s.superdough({ ...sound, note: midi }, ctx.currentTime + 0.01, 0.25);
     } catch {
@@ -123,5 +141,16 @@ export function useStrudel() {
     return { bar: Math.floor(t) % bars, step: Math.floor((t % 1) * count) % count };
   }
 
-  return { playing: readonly(playing), error: readonly(error), play, stop, update, wave, preview, hit, currentStep };
+  return {
+    playing: readonly(playing),
+    error: readonly(error),
+    play,
+    stop,
+    update,
+    wave,
+    preview,
+    hit,
+    currentStep,
+    setSamples
+  };
 }

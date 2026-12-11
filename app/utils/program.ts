@@ -9,6 +9,7 @@
    stack drawn once more, all together, beside the code. */
 import { calls, chain, viewKeys, type CodeLine, type OscillatorSettings } from './oscillator';
 import { filterFnCode, filterFnLines, type FilterFnSettings } from './filterfn';
+import type { UserSample } from './samples';
 import { DRUM_LABEL, KICK_LABEL, drumVoices, voiceChain, type DrumSettings } from './drums';
 
 export const MIN_BPM = 30;
@@ -75,7 +76,8 @@ export function programLines(
   tempo: Tempo,
   drums: DrumSettings | null = null,
   sidechain = false,
-  fns: FilterFnSettings[] = []
+  fns: FilterFnSettings[] = [],
+  samples: UserSample[] = []
 ): CodeLine[] {
   /* One oscillator that plays is plain note(…); several, a muted one, a named one or one
      with drums get a label, $: or its name, and a muted one has _ in front */
@@ -89,7 +91,7 @@ export function programLines(
   ];
   return head.concat(
     oscillators.flatMap((o, i) => {
-      const lines: CodeLine[] = calls(o, fns).map((c, j) => ({
+      const lines: CodeLine[] = calls(o, fns, samples).map((c, j) => ({
         key: `${o.id}:${c.key}`,
         lead: j === 0 ? (labelled ? `${o.muted ? '_' : ''}${labels.get(o.id)}: ` : '') : '  .',
         method: c.method,
@@ -106,6 +108,24 @@ export function programLines(
   );
 }
 
+/* Samples of your own are only in this browser, so two comment lines over the code say
+   which it plays; on strudel.cc they must be loaded there first */
+export function sampleNote(oscillators: OscillatorSettings[], samples: UserSample[], lang: 'da' | 'en'): CodeLine[] {
+  const names = samples.filter((x) => oscillators.some((o) => o.sampleId === x.id)).map((x) => x.name);
+  if (!names.length) return [];
+  const list = names.join(', ');
+  const line = (n: number, comment: string): CodeLine => ({ key: `samples:${n}`, lead: '', method: '', arg: '', comment });
+  return lang === 'en'
+    ? [
+        line(1, `Samples of your own: ${list}. They are only in your browser;`),
+        line(2, 'on strudel.cc, load them yourself under sounds.')
+      ]
+    : [
+        line(1, `Egne samples: ${list}. De ligger kun i din browser;`),
+        line(2, 'på strudel.cc skal du selv hente dem ind under sounds.')
+      ];
+}
+
 /* The drums, trommer: s("bd*4, …").bank(…), and their scope like an oscillator's */
 function drumLines(d: DrumSettings, sidechain: boolean): CodeLine[] {
   return drumVoices(d, sidechain).flatMap((v, i) => {
@@ -119,7 +139,7 @@ function drumLines(d: DrumSettings, sidechain: boolean): CodeLine[] {
 }
 
 /* One oscillator as it runs: its sound, its own analyser, and its own views */
-function voice(o: OscillatorSettings, fns: FilterFnSettings[]) {
+function voice(o: OscillatorSettings, fns: FilterFnSettings[], samples: UserSample[]) {
   const id = analyserId(o);
   const views = [
     o.views.spectrum
@@ -129,7 +149,7 @@ function voice(o: OscillatorSettings, fns: FilterFnSettings[]) {
     /* Only notes go in the mixed pianoroll; drums have no pitch to draw */
     `.tag(${MIX_PIANOROLL_ID})`
   ].filter(Boolean);
-  return [chain(o, fns), ...views.map((v) => `  ${v}`)].join('\n');
+  return [chain(o, fns, samples), ...views.map((v) => `  ${v}`)].join('\n');
 }
 
 /* What actually runs */
@@ -138,10 +158,11 @@ export function programCode(
   tempo: Tempo,
   drums: DrumSettings | null = null,
   sidechain = false,
-  fns: FilterFnSettings[] = []
+  fns: FilterFnSettings[] = [],
+  samples: UserSample[] = []
 ): string {
   const playing = oscillators.filter((o) => !o.muted);
-  const voices = playing.map((o) => voice(o, fns));
+  const voices = playing.map((o) => voice(o, fns, samples));
   if (drums && !drums.muted) {
     for (const v of drumVoices(drums, sidechain)) voices.push(`${voiceChain(v)}\n  .analyze(${DRUM_ANALYSER_ID})`);
   }

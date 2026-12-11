@@ -5,6 +5,7 @@
   import { newOscillator, type FilterType, type OscillatorSettings, type ViewKey, type Waveform } from '~/utils/oscillator';
   import { analyserId } from '~/utils/program';
   import { filterFnSound, type FilterFnSettings } from '~/utils/filterfn';
+  import type { UserSample } from '~/utils/samples';
   import type { Bilingual } from '~/composables/useLang';
 
   const props = defineProps<{
@@ -15,6 +16,8 @@
     playing: boolean;
     /* The filter function blocks on the rack */
     fns?: FilterFnSettings[];
+    /* The samples of your own it can play instead of a waveform */
+    samples?: UserSample[];
   }>();
   const emit = defineEmits<{ activate: []; remove: [] }>();
   const open = defineModel<boolean>('open', { required: true });
@@ -48,10 +51,12 @@
   };
   /* The filter function it uses, if any */
   const fn = computed(() => props.fns?.find((x) => x.id === s.fnId) ?? null);
+  /* The sample it plays, if any */
+  const sample = computed(() => props.samples?.find((x) => x.id === s.sampleId) ?? null);
   const sound = computed(() => {
     const [f, q] = filterKeys[s.filter];
     return {
-      s: s.waveform,
+      s: sample.value?.name ?? s.waveform,
       ...(s.vowel ? { vowel: s.vowels[0]! } : {}),
       attack: s.attack,
       decay: s.decay,
@@ -79,7 +84,8 @@
       views: { ...s.views },
       name: s.name,
       fnId: s.fnId,
-      fnAmount: s.fnAmount
+      fnAmount: s.fnAmount,
+      sampleId: s.sampleId
     });
 
   /* A song names its voices, and you can name any card; otherwise it is counted */
@@ -200,13 +206,34 @@
         <legend class="group__title">{{ t('Bølgeform', 'Waveform') }}</legend>
         <div class="seg">
           <label v-for="w in waveforms" :key="w.value" class="seg__item">
-            <input v-model="s.waveform" class="seg__radio" type="radio" :name="`${uid}-waveform`" :value="w.value" />
+            <input
+              class="seg__radio"
+              type="radio"
+              :name="`${uid}-waveform`"
+              :value="w.value"
+              :checked="!sample && s.waveform === w.value"
+              @change="s.waveform = w.value; s.sampleId = null"
+            />
             <span class="seg__face">
               <svg viewBox="0 0 28 24" width="28" height="24" aria-hidden="true">
                 <path :d="w.path" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
               </svg>
               {{ tx(w.label, lang) }}
             </span>
+          </label>
+        </div>
+        <div v-if="samples?.length" class="seg seg--samples">
+          <span class="group__sub">{{ t('eller en sample', 'or a sample') }}</span>
+          <label v-for="x in samples" :key="x.id" class="seg__item">
+            <input
+              class="seg__radio"
+              type="radio"
+              :name="`${uid}-waveform`"
+              :value="`sample:${x.id}`"
+              :checked="s.sampleId === x.id"
+              @change="s.sampleId = x.id"
+            />
+            <span class="seg__face"><code>{{ x.name }}</code></span>
           </label>
         </div>
       </fieldset>
@@ -509,5 +536,19 @@
     .card__chevron {
       transition: none;
     }
+  }
+
+  .seg--samples {
+    align-items: center;
+  }
+
+  .group__sub {
+    color: var(--ink-3);
+    font-size: 14px;
+  }
+
+  .seg--samples code {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 14px;
   }
 </style>

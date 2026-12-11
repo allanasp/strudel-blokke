@@ -2,7 +2,8 @@
   /* The rack: the oscillators, each a card that folds out with its own views, and beside
      them what they make together: play and stop, the tempo, the mixed views, and the code. */
   import { newOscillator, type OscillatorSettings } from '~/utils/oscillator';
-  import { DRUM_ANALYSER_ID, MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, programCode, programLines } from '~/utils/program';
+  import { DRUM_ANALYSER_ID, MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, programCode, programLines, sampleNote } from '~/utils/program';
+  import { MAX_SAMPLES, sampleMapOf } from '~/utils/samples';
   import { drumKinds, newDrums, type DrumSettings } from '~/utils/drums';
   import { oscillatorsOf, presets, type Preset } from '~/utils/presets';
   import { freeFnName, newFilterFn, type FilterFnSettings } from '~/utils/filterfn';
@@ -51,6 +52,31 @@
   }
   const fnUsers = (id: number) => oscillators.filter((o) => o.fnId === id).length;
 
+  /* Samples of your own, kept in the browser. Their card shows once there are any, or
+     when the add button is pressed, which opens the file picker at once. */
+  const { samples, load: loadSamples } = useSamples();
+  const samplesShown = ref(false);
+  const samplesOpen = ref(false);
+  const sampleCard = ref<{ pick: () => void } | null>(null);
+  async function addSamples() {
+    samplesShown.value = true;
+    samplesOpen.value = true;
+    await nextTick();
+    sampleCard.value?.pick();
+  }
+  const sampleUsers = computed(() => {
+    const users: Record<number, number> = {};
+    for (const o of oscillators) if (o.sampleId != null) users[o.sampleId] = (users[o.sampleId] ?? 0) + 1;
+    return users;
+  });
+  /* A sample taken away gives its oscillators back their waveform */
+  watch(
+    () => samples.map((x) => x.id),
+    (ids) => {
+      for (const o of oscillators) if (o.sampleId != null && !ids.includes(o.sampleId)) o.sampleId = null;
+    }
+  );
+
   /* With drums on the rack, the button opens the card at the drums you can add */
   async function addDrum() {
     drumsOpen.value = true;
@@ -71,8 +97,11 @@
   const tempo = computed(() => ({ bpm: bpm.value, beats: beats.value }));
   /* The kick pushes down the oscillators set to pump with it */
   const sidechain = computed(() => oscillators.some((o) => o.sidechain && !o.muted));
-  const lines = computed(() => programLines(oscillators, tempo.value, drums.value, sidechain.value, filterFns));
-  const code = computed(() => programCode(oscillators, tempo.value, drums.value, sidechain.value, filterFns));
+  const lines = computed(() => [
+    ...sampleNote(oscillators, samples, lang.value),
+    ...programLines(oscillators, tempo.value, drums.value, sidechain.value, filterFns, samples)
+  ]);
+  const code = computed(() => programCode(oscillators, tempo.value, drums.value, sidechain.value, filterFns, samples));
   const drawn = computed(() => drawIds(oscillators));
   /* The mixed scope adds up the oscillators that play */
   const mixAnalysers = computed(() => [
@@ -80,7 +109,9 @@
     ...(drums.value && !drums.value.muted ? [DRUM_ANALYSER_ID] : [])
   ]);
 
-  const { playing, error, play, stop, update } = useStrudel();
+  const { playing, error, play, stop, update, setSamples } = useStrudel();
+  /* Strudel is told the samples' names and files before it plays them */
+  watchEffect(() => setSamples(sampleMapOf(samples)));
 
   /* While dragging a slider, play the newest setting at most every 60 ms */
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -112,6 +143,7 @@
   }
 
   onMounted(() => {
+    loadSamples();
     window.addEventListener('keydown', onSpace);
     window.addEventListener('keyup', onSpace);
   });
@@ -202,6 +234,7 @@
         :active="activeId === osc.id"
         :can-remove="oscillators.length > 1"
         :fns="filterFns"
+        :samples="samples"
         @activate="activeId = osc.id"
         @remove="remove(osc.id)"
       />
@@ -223,6 +256,13 @@
         :users="fnUsers(fn.id)"
         :taken="filterFns.filter((x) => x.id !== fn.id).map((x) => x.name)"
         @remove="removeFilterFn(fn.id)"
+      />
+
+      <SampleCard
+        v-if="samplesShown || samples.length"
+        ref="sampleCard"
+        v-model:open="samplesOpen"
+        :users="sampleUsers"
       />
 
       <div class="rack__adds">
@@ -257,6 +297,13 @@
           </svg>
           {{ t('Tilføj filterfunktion', 'Add filter function') }}
           <span class="rack__add-hint">{{ filterFns.length ? t('en til, med sit eget navn', 'another, with its own name') : t('acid, til genbrug', 'acid, to reuse') }}</span>
+        </button>
+        <button v-if="samples.length < MAX_SAMPLES" type="button" class="rack__add" @click="addSamples">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          {{ t('Tilføj samples', 'Add samples') }}
+          <span class="rack__add-hint">{{ t('dine egne lydfiler', 'sound files of your own') }}</span>
         </button>
       </div>
     </div>
