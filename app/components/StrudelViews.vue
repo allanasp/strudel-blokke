@@ -17,6 +17,8 @@
     playing: boolean;
     waveform: Waveform;
     small?: boolean;
+    /* Across the whole page: the pianoroll gets two thirds, so the whole pattern shows */
+    wide?: boolean;
   }>();
 
   const { wave } = useStrudel();
@@ -131,7 +133,7 @@
 </script>
 
 <template>
-  <div v-show="anyView" :class="['views', { 'views--small': small }]">
+  <div v-show="anyView" :class="['views', { 'views--small': small, 'views--wide': wide }]">
     <figure v-show="props.scope" class="view">
       <figcaption class="view__label">Scope</figcaption>
       <canvas ref="scopeCanvas" class="view__canvas" :aria-label="t('Bølgen, som den lyder lige nu', 'The wave, as it sounds right now')" role="img" />
@@ -181,9 +183,34 @@
     height: 56px;
   }
 
+  .views--wide {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 16px;
+  }
+
+  .views--wide .view__canvas {
+    height: 180px;
+  }
+
+  @media (max-width: 1180px) {
+    .views--wide .view__canvas {
+      height: 140px;
+    }
+  }
+
   @media (max-width: 820px) {
     .view__canvas {
       height: 64px;
+    }
+
+    /* On a phone the two lie under each other, and stay low */
+    .views--wide {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .views--wide .view__canvas {
+      height: 72px;
     }
   }
 </style>

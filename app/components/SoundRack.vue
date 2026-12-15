@@ -424,6 +424,21 @@
     </div>
 
     <!-- The tracks: pick one to work on, mute any of them -->
+    <!-- Everything together, across the whole width: the waves added up, and every
+         track's notes in one pianoroll -->
+    <section class="studio__views" :aria-label="t('Hele lyden', 'The whole sound')">
+      <StrudelViews
+        owner="mix"
+        :analysers="mixAnalysers"
+        scope
+        :spectrum="false"
+        pianoroll
+        wide
+        :playing="playing"
+        :waveform="firstWave"
+      />
+    </section>
+
     <nav class="tracks" :aria-label="t('Spor', 'Tracks')">
       <h2 class="tracks__title">{{ t('Spor', 'Tracks') }}</h2>
       <ul class="tracks__list">
@@ -588,16 +603,6 @@
     </div>
 
     <aside v-show="codeShown" id="studio-code" class="studio__code" :aria-label="t('Lyden og koden', 'The sound and the code')">
-      <!-- Everything together: the waves added up, and all the notes -->
-      <StrudelViews
-        owner="mix"
-        :analysers="mixAnalysers"
-        scope
-        :spectrum="false"
-        pianoroll
-        :playing="playing"
-        :waveform="firstWave"
-      />
       <CodeView :lines="lines" />
       <p v-if="lang === 'en'" class="rack__hint">
         The code writes itself as you change things. What just changed lights up blue. Each oscillator is its
@@ -622,6 +627,7 @@
     grid-template-columns: 200px minmax(0, 1fr) minmax(0, 380px);
     grid-template-areas:
       'bar bar bar'
+      'views views views'
       'tracks editor code'
       'tracks error code';
     gap: 20px 32px;
@@ -632,6 +638,7 @@
     grid-template-columns: 200px minmax(0, 1fr);
     grid-template-areas:
       'bar bar'
+      'views views'
       'tracks editor'
       'tracks error';
   }
@@ -874,6 +881,11 @@
     margin: 8px 0 0;
     color: var(--ink-3);
     font-size: 14px;
+  }
+
+  .studio__views {
+    grid-area: views;
+    min-width: 0;
   }
 
   .studio__editor {
@@ -1190,6 +1202,7 @@
       grid-template-columns: 180px minmax(0, 1fr);
       grid-template-areas:
         'bar bar'
+        'views views'
         'tracks editor'
         'tracks error'
         'tracks code';
@@ -1210,6 +1223,7 @@
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
         'bar'
+        'views'
         'tracks'
         'editor'
         'error'
