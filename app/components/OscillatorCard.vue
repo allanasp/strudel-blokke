@@ -631,6 +631,10 @@
       padding: 8px 12px 8px 16px;
     }
 
+    .card__toggle {
+      flex-basis: 100%;
+    }
+
     .tabs__tab {
       padding: 0 12px;
       font-size: 15px;
