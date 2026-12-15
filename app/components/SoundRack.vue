@@ -33,6 +33,11 @@
 
   /* The drum machine, one at most; a song without drums has none */
   const drums = ref<DrumSettings | null>(drumsOf(presets[0]!));
+  /* The drum card reads its settings once, when it is made, like the other cards. A song
+     or Tilføj trommer puts a new drum object here, so the card is made again for it;
+     without this it kept showing, and changing, the drums from before. */
+  const drumsKey = ref(0);
+  watch(drums, () => drumsKey.value++);
   function addDrums() {
     drums.value = newDrums();
     select('drums');
@@ -577,6 +582,7 @@
 
       <DrumCard
         v-if="drums"
+        :key="drumsKey"
         v-show="selected === 'drums'"
         :settings="drums"
         :playing="playing"
