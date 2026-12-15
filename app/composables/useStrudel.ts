@@ -4,6 +4,36 @@ import { DRUM_SAMPLES } from '~/utils/drums';
 
 type StrudelModule = typeof import('@strudel/web');
 
+/* The parts of Strudel the recorder and the MIDI export use, which it has no types for */
+interface Fractionish {
+  valueOf(): number;
+}
+interface Hap {
+  whole?: { begin: Fractionish; end: Fractionish };
+  value: Record<string, unknown>;
+  hasOnset(): boolean;
+}
+interface PatternLike {
+  queryArc(begin: number, end: number): Hap[];
+}
+interface Engine {
+  getAudioContext(): AudioContext;
+  getSuperdoughAudioController(): { output: { destinationGain: GainNode | null } };
+  transpiler(code: string, options: Record<string, boolean>): { output: string };
+  noteToMidi(note: string): number;
+}
+
+/* A note as the pattern plays it: when, in cycles, which key, and how loud */
+export interface QueriedNote {
+  begin: number;
+  end: number;
+  key: number | null;
+  s: string | null;
+  gain: number;
+  velocity: number;
+  clip: number;
+}
+
 const playing = ref(false);
 const error = ref('');
 let strudel: StrudelModule | null = null;
@@ -132,6 +162,42 @@ export function useStrudel() {
     }
   }
 
+  /* The node everything Strudel plays goes through on its way to the speakers, effects
+     and all, for the recorder to listen to */
+  async function master(): Promise<{ ctx: AudioContext; node: AudioNode }> {
+    const s = (await load()) as unknown as Engine;
+    const node = s.getSuperdoughAudioController().output.destinationGain;
+    if (!node) throw new Error('No audio output');
+    return { ctx: s.getAudioContext(), node };
+  }
+
+  /* One track's code as Strudel reads it, asked for its notes from cycle 0 to the given
+     cycle, without playing it: what comes back is what would sound, mini-notation and all.
+     The code is read the way the REPL reads it, but on its own, so it does not touch what
+     is playing. */
+  async function query(code: string, cycles: number): Promise<QueriedNote[]> {
+    const s = (await load()) as unknown as Engine;
+    await giveSamples(s as unknown as StrudelModule);
+    const { output } = s.transpiler(code, { emitMiniLocations: false, emitWidgets: false, addReturn: true, wrapAsync: false });
+    const pattern = (await Function(`"use strict";return (async () => {${output}})()`)()) as PatternLike;
+    return pattern
+      .queryArc(0, cycles)
+      .filter((h) => h.hasOnset() && h.whole)
+      .map((h) => {
+        const v = h.value;
+        const note = v.note ?? v.n;
+        return {
+          begin: Number(h.whole!.begin),
+          end: Number(h.whole!.end),
+          key: typeof note === 'number' ? note : typeof note === 'string' ? s.noteToMidi(note) : null,
+          s: typeof v.s === 'string' ? v.s : null,
+          gain: typeof v.gain === 'number' ? v.gain : 1,
+          velocity: typeof v.velocity === 'number' ? v.velocity : 1,
+          clip: typeof v.clip === 'number' ? v.clip : typeof v.legato === 'number' ? v.legato : 1
+        };
+      });
+  }
+
   /* Which bar and step are sounding now; -1 when stopped. One bar is one cycle. */
   function currentStep(count: number, bars: number) {
     const none = { bar: -1, step: -1 };
@@ -151,6 +217,8 @@ export function useStrudel() {
     preview,
     hit,
     currentStep,
-    setSamples
+    setSamples,
+    master,
+    query
   };
 }
