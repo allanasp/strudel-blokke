@@ -997,8 +997,9 @@
       white-space: nowrap;
     }
 
+    /* Too wide for the first row, the song starts the second, beside the code button */
     .song {
-      flex: 1;
+      flex: 1 1 160px;
       min-width: 0;
       margin-left: 0;
     }
