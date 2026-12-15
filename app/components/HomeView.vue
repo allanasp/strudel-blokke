@@ -3,6 +3,12 @@
      below it what Strudel is and how the blocks work, written out so people (and search
      engines) can read it without pressing play. */
   const { lang, t, path } = useLang();
+
+  /* The Mac app is on GitHub's releases; this address always gives the newest one.
+     Inside the app itself the link is left out. */
+  const APP_URL = 'https://github.com/allanasp/strudel-blokke/releases/latest/download/Strudel-blokke-mac.zip';
+  const inApp = ref(false);
+  onMounted(() => (inApp.value = '__TAURI__' in window));
   const { siteUrl } = useRuntimeConfig().public;
   const l = lang.value;
 
@@ -158,6 +164,16 @@
       <p class="intro__text">
         {{ t('Undrer du dig over ~, [ ] og < > i koden? Se', 'Wondering about ~, [ ] and < > in the code? See') }}
         <NuxtLink :to="path('/symboler')">{{ t('snydearket til symbolerne', 'the cheat sheet for the symbols') }}</NuxtLink>.
+      </p>
+      <p v-if="!inApp" class="intro__text">
+        {{ t('Vil du have den som app?', 'Want it as an app?') }}
+        <a :href="APP_URL">{{ t('Hent Strudel-blokke til Mac', 'Get Strudel-blokke for Mac') }}</a>
+        {{
+          t(
+            '(Apple silicon, M1 eller nyere). Appen er ikke signeret, så første gang skal du åbne den via Systemindstillinger, Anonymitet og sikkerhed, Åbn alligevel.',
+            '(Apple silicon, M1 or later). The app is not signed, so the first time you open it through System Settings, Privacy and Security, Open Anyway.'
+          )
+        }}
       </p>
     </header>
 
