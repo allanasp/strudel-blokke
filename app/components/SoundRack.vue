@@ -1056,7 +1056,7 @@
       margin: 0 -24px;
       padding: 12px 20px 16px;
       border-top: 1px solid rgb(242 237 224 / 0.12);
-      background: rgb(10 10 9 / 0.96);
+      background: var(--bg);
       gap: 10px;
     }
 
