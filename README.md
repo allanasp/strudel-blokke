@@ -2,7 +2,9 @@
 
 Byg lyd med blokke, og se [Strudel](https://strudel.cc)-koden skrive sig selv imens. Hver knap og skyder svarer til én linje kode. Når du ændrer noget, lyser den linje op, så du kan se, hvad du lige har gjort.
 
-Første blok er en **oscillator**. Hver oscillator er et kort, du folder ud og ind. Med **Tilføj oscillator** får du op til fire, og de spiller samtidig, hver som sit eget mønster (`$: note(…)`). **Omdøb** giver den et navn, som også bliver mønstrets navn i koden: Bas bliver `bas: note(…)`. **Mute** slår én fra (`_$:` eller `_bas:`), og **Fjern** tager den væk. Computertasterne spiller i det kort, der er åbent og sidst rørt; det har en blå kant.
+Siden er bygget som et lille studie. Øverst står transportbaren med **Spil**, tempo, taktart, sang og **Vis koden**. Til venstre står **sporene**: oscillatorerne, trommerne, filterfunktionerne og dine samples. Du klikker på et spor for at åbne det i midten, og **M** slår det fra uden at åbne det. Til højre står koden, som du kan skjule for at give sporet mere plads. På en mobil ligger sporene i en række, du kan swipe i, og koden kommer op fra bunden, når du beder om den.
+
+Første blok er en **oscillator**. Med **Tilføj** under sporene får du op til fire, og de spiller samtidig, hver som sit eget mønster (`$: note(…)`). **Omdøb** giver den et navn, som også bliver mønstrets navn i koden: Bas bliver `bas: note(…)`. **M** slår én fra (`_$:` eller `_bas:`), og **Fjern** tager den væk. En oscillator har fire faner: **Noder**, **Lyd** (bølgeform, envelope, filter og styrke), **Effekter** og **Kanal** (sidechain, visninger og vokal). Over fanerne står en linje med, hvordan den lyder lige nu. Computertasterne spiller i det åbne spor, når fanen Noder er valgt.
 
 Hver oscillator har:
 
@@ -12,7 +14,7 @@ Hver oscillator har:
 - **Envelope**: attack, decay, sustain og release (`.attack(0.01)` …)
 - **Filter**: lavpas, højpas eller båndpas med frekvens og resonans (`.lpf(1200).lpq(6)`)
 - **Gain** (`.gain(0.7)`)
-- **Visning**: Strudels egen scope, spektrum og pianoroll for netop den oscillator (`._scope()`, `._spectrum()`, `._pianoroll()`). De bliver vist på kortet, også når det er foldet sammen. Ved siden af koden står en samlet scope og pianoroll for alle oscillatorer.
+- **Visning**: Strudels egen scope, spektrum og pianoroll for netop den oscillator (`._scope()`, `._spectrum()`, `._pianoroll()`). De bliver vist øverst på sporet. Ved siden af koden står en samlet scope og pianoroll for alle oscillatorer.
 
 **Effekter**: hver oscillator har sit eget effektrack. Med **Tilføj effekt** vælger du ekko, rumklang, forvrængning eller crusher, hver højst én gang pr. oscillator. Hvert modul kan slås fra med **Bypass**, så det står uden for koden, men beholder sine indstillinger, og **Fjern** tager det væk. **Nulstil** fjerner dem alle.
 

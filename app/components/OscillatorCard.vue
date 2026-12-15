@@ -1,6 +1,6 @@
 <script setup lang="ts">
-  /* One oscillator: notes, waveform, envelope, filter and gain. It folds out from a header
-     that shows what it plays, and it can be muted or taken away. */
+  /* One oscillator, the track open in the editor: its notes, its sound, its effects and
+     its channel, each under a tab, with a line above them of what it sounds like now. */
   import { gridToMini } from '~/utils/notes';
   import { newOscillator, type FilterType, type OscillatorSettings, type ViewKey, type Waveform } from '~/utils/oscillator';
   import { analyserId } from '~/utils/program';
@@ -25,14 +25,10 @@
     duckorbit?: string | null;
   }>();
   const emit = defineEmits<{ activate: []; remove: [] }>();
-  const open = defineModel<boolean>('open', { required: true });
 
   const s = props.settings;
   const uid = useId();
   const { t, lang } = useLang();
-
-  /* Opening a card makes it the one the computer keys play */
-  watch(open, (now) => now && emit('activate'));
 
   const waveforms: { value: Waveform; label: Bilingual; path: string }[] = [
     { value: 'sine', label: { da: 'Sinus', en: 'Sine' }, path: 'M2 12 C6 2, 10 2, 14 12 S22 22, 26 12' },
@@ -73,8 +69,38 @@
     };
   });
 
-  /* What the folded card shows of its notes */
+  /* What the header shows of its notes */
   const notesSummary = computed(() => gridToMini(s.grid, s.bars, s.stepCount));
+
+  /* The settings under four tabs. The computer keys play the notes only while the notes
+     tab is open, so they do not play into a grid out of sight. */
+  type Tab = 'notes' | 'sound' | 'fx' | 'channel';
+  const tabs: { value: Tab; label: Bilingual }[] = [
+    { value: 'notes', label: { da: 'Noder', en: 'Notes' } },
+    { value: 'sound', label: { da: 'Lyd', en: 'Sound' } },
+    { value: 'fx', label: { da: 'Effekter', en: 'Effects' } },
+    { value: 'channel', label: { da: 'Kanal', en: 'Channel' } }
+  ];
+  const tab = ref<Tab>('notes');
+  const tabEls = ref<HTMLButtonElement[]>([]);
+  /* The arrows, Home and End move between the tabs, as in any tab list */
+  function onTabKey(e: KeyboardEvent, i: number) {
+    const n = tabs.length;
+    const to =
+      e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    tab.value = tabs[to]!.value;
+    tabEls.value[to]?.focus();
+  }
+
+  /* The line above the tabs: what it sounds like, without opening a tab */
+  const fxOn = computed(() => s.effects.filter((e) => e.on).length);
+  const filterLabel = computed(() =>
+    fn.value
+      ? `.${fn.value.name}(${s.fnAmount.toFixed(2)})`
+      : `${tx(filters.find((f) => f.value === s.filter)!.label, lang.value)} ${Math.round(s.cutoff)} Hz`
+  );
 
   /* Strudel's views of this oscillator alone; they stay in sight when the card is folded */
   const viewOptions: { value: ViewKey; label: Bilingual; hint: Bilingual }[] = [
@@ -120,7 +146,7 @@
 
 <template>
   <section
-    :class="['card', { 'card--open': open, 'card--active': active && open, 'card--muted': s.muted }]"
+    :class="['card', { 'card--muted': s.muted }]"
     :aria-labelledby="`${uid}-title`"
     @pointerdown="emit('activate')"
   >
@@ -138,23 +164,13 @@
           @keydown.esc.prevent="cancelRename"
         />
       </form>
-      <button
-        v-else
-        type="button"
-        class="card__toggle"
-        :aria-expanded="open"
-        :aria-controls="`${uid}-body`"
-        @click="open = !open"
-      >
-        <svg class="card__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+      <div v-else class="card__toggle">
         <h2 :id="`${uid}-title`" class="card__title">{{ title }}</h2>
         <svg class="card__wave" viewBox="0 0 28 24" width="24" height="20" aria-hidden="true">
           <path :d="waveform.path" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
         </svg>
         <code class="card__notes">{{ notesSummary }}</code>
-      </button>
+      </div>
 
       <div class="card__actions">
         <button
@@ -166,14 +182,8 @@
         >
           {{ t('Omdøb', 'Rename') }}
         </button>
-        <button
-          type="button"
-          class="card__action"
-          :aria-pressed="s.muted"
-          :title="s.muted ? t('Slå lyden til igen', 'Unmute') : t('Slå lyden fra (_$: i koden)', 'Mute (_$: in the code)')"
-          @click="s.muted = !s.muted"
-        >
-          {{ s.muted ? t('Slået fra', 'Muted') : t('Mute', 'Mute') }}
+        <button type="button" class="card__action" :aria-label="t(`Nulstil ${title}`, `Reset ${title}`)" @click="reset">
+          {{ t('Nulstil', 'Reset') }}
         </button>
         <button
           v-if="canRemove"
@@ -199,148 +209,202 @@
       small
     />
 
-    <div v-show="open" :id="`${uid}-body`" class="card__body">
-      <PianoSequencer
-        v-model:step-count="s.stepCount"
-        v-model:bars="s.bars"
-        :grid="s.grid"
-        :sound="sound"
-        :active="active && open"
-      />
+    <div :id="`${uid}-body`" class="card__body">
+      <p class="card__sum">
+        <span>{{ sample ? sample.name : tx(waveform.label, lang) }}</span>
+        <span>{{ filterLabel }}</span>
+        <span>Gain {{ s.gain.toFixed(2) }}</span>
+        <span v-if="fxOn">{{ t(`${fxOn} ${fxOn === 1 ? 'effekt' : 'effekter'}`, `${fxOn} ${fxOn === 1 ? 'effect' : 'effects'}`) }}</span>
+        <span v-if="s.sidechain">Sidechain</span>
+      </p>
 
-      <fieldset class="group">
-        <legend class="group__title">{{ t('Bølgeform', 'Waveform') }}</legend>
-        <div class="seg">
-          <label v-for="w in waveforms" :key="w.value" class="seg__item">
-            <input
-              class="seg__radio"
-              type="radio"
-              :name="`${uid}-waveform`"
-              :value="w.value"
-              :checked="!sample && s.waveform === w.value"
-              @change="s.waveform = w.value; s.sampleId = null"
-            />
-            <span class="seg__face">
-              <svg viewBox="0 0 28 24" width="28" height="24" aria-hidden="true">
-                <path :d="w.path" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-              </svg>
-              {{ tx(w.label, lang) }}
-            </span>
-          </label>
-        </div>
-        <div v-if="samples?.length" class="seg seg--samples">
-          <span class="group__sub">{{ t('eller en sample', 'or a sample') }}</span>
-          <label v-for="x in samples" :key="x.id" class="seg__item">
-            <input
-              class="seg__radio"
-              type="radio"
-              :name="`${uid}-waveform`"
-              :value="`sample:${x.id}`"
-              :checked="s.sampleId === x.id"
-              @change="s.sampleId = x.id"
-            />
-            <span class="seg__face"><code>{{ x.name }}</code></span>
-          </label>
-        </div>
-      </fieldset>
-
-      <fieldset class="group">
-        <legend class="group__title">Envelope</legend>
-        <EnvelopeCurve v-bind="{ attack: s.attack, decay: s.decay, sustain: s.sustain, release: s.release }" />
-        <div class="grid">
-          <RangeControl v-model="s.attack" label="Attack" :min="0" :max="1" :step="0.005" unit="s" :digits="3" />
-          <RangeControl v-model="s.decay" label="Decay" :min="0" :max="1.5" :step="0.01" unit="s" />
-          <RangeControl v-model="s.sustain" label="Sustain" :min="0" :max="1" :step="0.01" />
-          <RangeControl v-model="s.release" label="Release" :min="0" :max="2" :step="0.01" unit="s" />
-          <RangeControl v-model="s.clip" :label="t('Tonelængde (clip)', 'Note length (clip)')" :min="0.05" :max="1" :step="0.05" />
-        </div>
-      </fieldset>
-
-      <fieldset class="group">
-        <legend class="group__title">Filter</legend>
-        <div v-if="fns?.length" class="seg" role="radiogroup" :aria-label="t('Hvilket filter', 'Which filter')">
-          <label class="seg__item">
-            <input v-model="s.fnId" class="seg__radio" type="radio" :name="`${uid}-fn`" :value="null" />
-            <span class="seg__face">{{ t('Sit eget', 'Its own') }}</span>
-          </label>
-          <label v-for="x in fns" :key="x.id" class="seg__item">
-            <input v-model="s.fnId" class="seg__radio" type="radio" :name="`${uid}-fn`" :value="x.id" />
-            <span class="seg__face"><code>.{{ x.name }}()</code></span>
-          </label>
-        </div>
-        <template v-if="fn">
-          <RangeControl v-model="s.fnAmount" :label="t(`Hvor meget det åbner (x i .${fn.name}(x))`, `How far it opens (x in .${fn.name}(x))`)" :min="0" :max="1" :step="0.01" />
-        </template>
-        <template v-else>
-          <div class="seg">
-            <label v-for="f in filters" :key="f.value" class="seg__item">
-              <input v-model="s.filter" class="seg__radio" type="radio" :name="`${uid}-filter`" :value="f.value" />
-              <span class="seg__face">{{ tx(f.label, lang) }}</span>
-            </label>
-          </div>
-          <div class="grid">
-            <RangeControl v-model="s.cutoff" :label="t('Frekvens', 'Cutoff')" :min="40" :max="16000" log unit="Hz" :digits="0" />
-            <RangeControl v-model="s.resonance" :label="t('Resonans', 'Resonance')" :min="0" :max="30" :step="0.5" :digits="1" />
-          </div>
-        </template>
-      </fieldset>
-
-      <fieldset class="group">
-        <legend class="group__title">{{ t('Styrke', 'Level') }}</legend>
-        <RangeControl v-model="s.gain" label="Gain" :min="0" :max="1.2" :step="0.01" />
-      </fieldset>
-
-      <section class="group" :aria-labelledby="`${uid}-fx`">
-        <h3 :id="`${uid}-fx`" class="group__title">{{ t('Effekter', 'Effects') }}</h3>
-        <EffectRack :effects="s.effects" :orbit="orbit ?? null" />
-      </section>
-
-      <fieldset class="group">
-        <legend class="group__title">{{ t('Visning', 'Views') }}</legend>
-        <div class="seg">
-          <label v-for="v in viewOptions" :key="v.value" class="seg__item">
-            <input v-model="s.views[v.value]" class="seg__radio" type="checkbox" />
-            <span class="seg__face">{{ tx(v.label, lang) }} <span class="seg__hint">{{ tx(v.hint, lang) }}</span></span>
-          </label>
-        </div>
-        <p class="card__note">
-          {{ t('Står i koden som', 'Written in the code as') }} <code>._scope()</code>
-          {{ t('og de andre, og bliver vist, også når kortet er foldet sammen.', 'and the others, and shown even when the card is folded.') }}
-        </p>
-      </fieldset>
-
-      <fieldset class="group">
-        <legend class="group__title">Sidechain</legend>
-        <div class="seg">
-          <label class="seg__item">
-            <input v-model="s.sidechain" class="seg__radio" type="checkbox" />
-            <span class="seg__face">{{ t('Pump med stortrommen', 'Pump with the kick') }}</span>
-          </label>
-        </div>
-        <p class="card__note">
-          {{
-            t(
-              'Lyden dykker, hver gang stortrommen slår, og kommer op igen imellem. Den spiller på sin egen kanal,',
-              'The sound dips every time the kick hits and comes back up in between. It plays on its own orbit,'
-            )
-          }}
-          <code>.orbit({{ orbit ?? 2 }})</code>{{ t(', og stortrommen trykker kanalen ned med', ', and the kick pushes that orbit down with') }}
-          <code>.duckorbit({{ duckorbit ?? orbit ?? 2 }})</code>.
-          {{
-            t(
-              'Hvor dybt den dykker, og hvor hurtigt den kommer op igen, sætter du på trommerne.',
-              'How deep it dips and how fast it comes back up are set on the drums.'
-            )
-          }}
-        </p>
-      </fieldset>
-
-      <div class="group">
-        <span class="group__title">{{ t('Ekstra', 'Extras') }}</span>
-        <VowelSetting v-model:on="s.vowel" :vowels="s.vowels" :bars="s.bars" />
+      <div class="tabs" role="tablist" :aria-label="t(`Indstillinger for ${title}`, `Settings for ${title}`)">
+        <button
+          v-for="(x, i) in tabs"
+          :id="`${uid}-tab-${x.value}`"
+          :key="x.value"
+          ref="tabEls"
+          type="button"
+          role="tab"
+          class="tabs__tab"
+          :aria-selected="tab === x.value"
+          :aria-controls="`${uid}-panel-${x.value}`"
+          :tabindex="tab === x.value ? 0 : -1"
+          @click="tab = x.value"
+          @keydown="onTabKey($event, i)"
+        >
+          {{ tx(x.label, lang) }}
+          <span v-if="x.value === 'fx' && fxOn" class="tabs__count">{{ fxOn }}</span>
+        </button>
       </div>
 
-      <button type="button" class="card__reset" @click="reset">{{ t('Nulstil', 'Reset') }}</button>
+      <div
+        v-show="tab === 'notes'"
+        :id="`${uid}-panel-notes`"
+        class="card__panel"
+        role="tabpanel"
+        :aria-labelledby="`${uid}-tab-notes`"
+      >
+        <PianoSequencer
+          v-model:step-count="s.stepCount"
+          v-model:bars="s.bars"
+          :grid="s.grid"
+          :sound="sound"
+          :active="active && tab === 'notes'"
+        />
+      </div>
+      <div
+        v-show="tab === 'sound'"
+        :id="`${uid}-panel-sound`"
+        class="card__panel"
+        role="tabpanel"
+        :aria-labelledby="`${uid}-tab-sound`"
+      >
+        <fieldset class="group">
+          <legend class="group__title">{{ t('Bølgeform', 'Waveform') }}</legend>
+          <div class="seg">
+            <label v-for="w in waveforms" :key="w.value" class="seg__item">
+              <input
+                class="seg__radio"
+                type="radio"
+                :name="`${uid}-waveform`"
+                :value="w.value"
+                :checked="!sample && s.waveform === w.value"
+                @change="s.waveform = w.value; s.sampleId = null"
+              />
+              <span class="seg__face">
+                <svg viewBox="0 0 28 24" width="28" height="24" aria-hidden="true">
+                  <path :d="w.path" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                </svg>
+                {{ tx(w.label, lang) }}
+              </span>
+            </label>
+          </div>
+          <div v-if="samples?.length" class="seg seg--samples">
+            <span class="group__sub">{{ t('eller en sample', 'or a sample') }}</span>
+            <label v-for="x in samples" :key="x.id" class="seg__item">
+              <input
+                class="seg__radio"
+                type="radio"
+                :name="`${uid}-waveform`"
+                :value="`sample:${x.id}`"
+                :checked="s.sampleId === x.id"
+                @change="s.sampleId = x.id"
+              />
+              <span class="seg__face"><code>{{ x.name }}</code></span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend class="group__title">Envelope</legend>
+          <EnvelopeCurve v-bind="{ attack: s.attack, decay: s.decay, sustain: s.sustain, release: s.release }" />
+          <div class="grid">
+            <RangeControl v-model="s.attack" label="Attack" :min="0" :max="1" :step="0.005" unit="s" :digits="3" />
+            <RangeControl v-model="s.decay" label="Decay" :min="0" :max="1.5" :step="0.01" unit="s" />
+            <RangeControl v-model="s.sustain" label="Sustain" :min="0" :max="1" :step="0.01" />
+            <RangeControl v-model="s.release" label="Release" :min="0" :max="2" :step="0.01" unit="s" />
+            <RangeControl v-model="s.clip" :label="t('Tonelængde (clip)', 'Note length (clip)')" :min="0.05" :max="1" :step="0.05" />
+          </div>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend class="group__title">Filter</legend>
+          <div v-if="fns?.length" class="seg" role="radiogroup" :aria-label="t('Hvilket filter', 'Which filter')">
+            <label class="seg__item">
+              <input v-model="s.fnId" class="seg__radio" type="radio" :name="`${uid}-fn`" :value="null" />
+              <span class="seg__face">{{ t('Sit eget', 'Its own') }}</span>
+            </label>
+            <label v-for="x in fns" :key="x.id" class="seg__item">
+              <input v-model="s.fnId" class="seg__radio" type="radio" :name="`${uid}-fn`" :value="x.id" />
+              <span class="seg__face"><code>.{{ x.name }}()</code></span>
+            </label>
+          </div>
+          <template v-if="fn">
+            <RangeControl v-model="s.fnAmount" :label="t(`Hvor meget det åbner (x i .${fn.name}(x))`, `How far it opens (x in .${fn.name}(x))`)" :min="0" :max="1" :step="0.01" />
+          </template>
+          <template v-else>
+            <div class="seg">
+              <label v-for="f in filters" :key="f.value" class="seg__item">
+                <input v-model="s.filter" class="seg__radio" type="radio" :name="`${uid}-filter`" :value="f.value" />
+                <span class="seg__face">{{ tx(f.label, lang) }}</span>
+              </label>
+            </div>
+            <div class="grid">
+              <RangeControl v-model="s.cutoff" :label="t('Frekvens', 'Cutoff')" :min="40" :max="16000" log unit="Hz" :digits="0" />
+              <RangeControl v-model="s.resonance" :label="t('Resonans', 'Resonance')" :min="0" :max="30" :step="0.5" :digits="1" />
+            </div>
+          </template>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend class="group__title">{{ t('Styrke', 'Level') }}</legend>
+          <RangeControl v-model="s.gain" label="Gain" :min="0" :max="1.2" :step="0.01" />
+        </fieldset>
+      </div>
+      <div
+        v-show="tab === 'fx'"
+        :id="`${uid}-panel-fx`"
+        class="card__panel"
+        role="tabpanel"
+        :aria-labelledby="`${uid}-tab-fx`"
+      >
+        <section class="group" :aria-labelledby="`${uid}-tab-fx`">
+          <EffectRack :effects="s.effects" :orbit="orbit ?? null" />
+        </section>
+      </div>
+      <div
+        v-show="tab === 'channel'"
+        :id="`${uid}-panel-channel`"
+        class="card__panel"
+        role="tabpanel"
+        :aria-labelledby="`${uid}-tab-channel`"
+      >
+        <fieldset class="group">
+          <legend class="group__title">Sidechain</legend>
+          <div class="seg">
+            <label class="seg__item">
+              <input v-model="s.sidechain" class="seg__radio" type="checkbox" />
+              <span class="seg__face">{{ t('Pump med stortrommen', 'Pump with the kick') }}</span>
+            </label>
+          </div>
+          <p class="card__note">
+            {{
+              t(
+                'Lyden dykker, hver gang stortrommen slår, og kommer op igen imellem. Den spiller på sin egen kanal,',
+                'The sound dips every time the kick hits and comes back up in between. It plays on its own orbit,'
+              )
+            }}
+            <code>.orbit({{ orbit ?? 2 }})</code>{{ t(', og stortrommen trykker kanalen ned med', ', and the kick pushes that orbit down with') }}
+            <code>.duckorbit({{ duckorbit ?? orbit ?? 2 }})</code>.
+            {{
+              t(
+                'Hvor dybt den dykker, og hvor hurtigt den kommer op igen, sætter du på trommerne.',
+                'How deep it dips and how fast it comes back up are set on the drums.'
+              )
+            }}
+          </p>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend class="group__title">{{ t('Visning', 'Views') }}</legend>
+          <div class="seg">
+            <label v-for="v in viewOptions" :key="v.value" class="seg__item">
+              <input v-model="s.views[v.value]" class="seg__radio" type="checkbox" />
+              <span class="seg__face">{{ tx(v.label, lang) }} <span class="seg__hint">{{ tx(v.hint, lang) }}</span></span>
+            </label>
+          </div>
+          <p class="card__note">
+            {{ t('Står i koden som', 'Written in the code as') }} <code>._scope()</code>
+            {{ t('og de andre, og bliver vist øverst på sporet.', 'and the others, and shown at the top of the track.') }}
+          </p>
+        </fieldset>
+
+        <div class="group">
+          <span class="group__title">{{ t('Ekstra', 'Extras') }}</span>
+          <VowelSetting v-model:on="s.vowel" :vowels="s.vowels" :bars="s.bars" />
+        </div>
+      </div>
     </div>
   </section>
 </template>
@@ -352,11 +416,6 @@
     border-radius: 16px;
     background: rgb(10 10 9 / 0.88);
     transition: border-color 150ms var(--ease);
-  }
-
-  /* The open card the computer keys play has a blue edge */
-  .card--active {
-    border-color: rgb(107 153 255 / 0.6);
   }
 
   .card--muted .card__toggle {
@@ -384,18 +443,9 @@
     color: var(--ink);
     font: inherit;
     text-align: left;
-    cursor: pointer;
   }
 
-  .card__chevron {
-    flex: none;
-    color: var(--ink-3);
-    transition: transform 160ms var(--ease);
-  }
 
-  .card__toggle[aria-expanded='true'] .card__chevron {
-    transform: rotate(90deg);
-  }
 
   .card__title {
     flex: none;
@@ -475,9 +525,7 @@
     color: #ff8f7a;
   }
 
-  .card__toggle:focus-visible,
-  .card__action:focus-visible,
-  .card__reset:focus-visible {
+  .card__action:focus-visible {
     outline: 2px solid var(--note);
     outline-offset: 3px;
   }
@@ -502,31 +550,94 @@
     display: grid;
     /* One column that may be narrower than its content, so a phone does not scroll sideways */
     grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
-    padding: 16px 24px 32px;
+    gap: 20px;
+    padding: 0 24px 32px;
   }
 
-  .card__reset {
-    justify-self: start;
-    min-height: 40px;
-    padding: 0 18px;
-    border: 1px solid rgb(242 237 224 / 0.3);
-    border-radius: 999px;
+  /* What it sounds like now, in a row of small facts */
+  .card__sum {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    margin: 0;
+    color: var(--ink-3);
+    font-size: 14px;
+  }
+
+  /* The line under the tabs is a shadow, so the tab underlines can sit on it without
+     spilling out of the row and giving it a scrollbar */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    box-shadow: inset 0 -1px 0 rgb(242 237 224 / 0.12);
+  }
+
+  .tabs__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-bottom: 2px solid transparent;
     background: transparent;
-    color: var(--ink-2);
+    color: var(--ink-3);
     font: inherit;
-    font-size: 15px;
+    font-size: 16px;
+    white-space: nowrap;
     cursor: pointer;
   }
 
-  .card__reset:hover {
+  .tabs__tab:hover {
     color: var(--ink);
-    border-color: var(--ink);
   }
 
+  .tabs__tab[aria-selected='true'] {
+    border-bottom-color: var(--note);
+    color: var(--ink);
+  }
+
+  .tabs__tab:focus-visible {
+    outline: 2px solid var(--note);
+    outline-offset: -2px;
+  }
+
+  .tabs__count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgb(107 153 255 / 0.2);
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 20px;
+    text-align: center;
+  }
+
+  .card__panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding-top: 4px;
+  }
+
+
+
   @media (max-width: 820px) {
+    /* The name on its own line, the buttons under it */
     .card__head {
+      flex-wrap: wrap;
       padding: 8px 12px 8px 16px;
+    }
+
+    .card__toggle {
+      flex-basis: 100%;
+    }
+
+    .tabs__tab {
+      padding: 0 12px;
+      font-size: 15px;
     }
 
     .card__views {
@@ -534,8 +645,12 @@
     }
 
     .card__body {
+      gap: 16px;
+      padding: 0 16px 24px;
+    }
+
+    .card__panel {
       gap: 28px;
-      padding: 12px 16px 24px;
     }
 
     .card__notes {
@@ -543,11 +658,6 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .card__chevron {
-      transition: none;
-    }
-  }
 
   .seg--samples {
     align-items: center;

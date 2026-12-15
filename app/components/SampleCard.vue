@@ -14,7 +14,6 @@
 
   /* users: how many oscillators play each sample, by id */
   const props = defineProps<{ users: Record<number, number> }>();
-  const open = defineModel<boolean>('open', { required: true });
 
   const uid = useId();
   const { t, lang } = useLang();
@@ -100,22 +99,13 @@
 <template>
   <section class="card" :aria-labelledby="`${uid}-title`">
     <header class="card__head">
-      <button
-        type="button"
-        class="card__toggle"
-        :aria-expanded="open"
-        :aria-controls="`${uid}-body`"
-        @click="open = !open"
-      >
-        <svg class="card__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+      <div class="card__toggle">
         <h2 :id="`${uid}-title`" class="card__title">Samples</h2>
         <code class="card__notes">{{ summary }}</code>
-      </button>
+      </div>
     </header>
 
-    <div v-show="open" :id="`${uid}-body`" class="card__body">
+    <div :id="`${uid}-body`" class="card__body">
       <p class="card__note">
         <template v-if="lang === 'en'">
           Sound files of your own, like a kick, a voice or a chord. An oscillator picks one under Waveform and plays it
@@ -231,7 +221,7 @@
     color: var(--ink);
     font: inherit;
     text-align: left;
-    cursor: pointer;
+    cursor: default;
   }
 
   .card__chevron {
