@@ -88,6 +88,30 @@ export function newDrums(): DrumSettings {
   };
 }
 
+/* A song's own beat: the drum machine, the steps in a bar, and the steps each drum plays */
+export interface DrumPattern {
+  bank: DrumBank;
+  stepCount: DrumStepCount;
+  rows: Partial<Record<DrumKind, number[]>>;
+}
+
+/* The drums a song starts with: the usual drums on the card, and any others it plays */
+export function drumsFrom(p: DrumPattern): DrumSettings {
+  const d = newDrums();
+  const rows = emptyRows();
+  for (const k of drumKinds) {
+    const on = p.rows[k];
+    if (on) rows[k] = row(on);
+  }
+  return {
+    ...d,
+    bank: p.bank,
+    stepCount: p.stepCount,
+    kinds: drumKinds.filter((k) => startKinds.includes(k) || p.rows[k]),
+    rows
+  };
+}
+
 export function emptyRows(): Record<DrumKind, boolean[]> {
   return Object.fromEntries(drumKinds.map((k) => [k, row([])])) as Record<DrumKind, boolean[]>;
 }

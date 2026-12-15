@@ -5,7 +5,7 @@
   import { DRUM_ANALYSER_ID, MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, duckTargets, orbitsOf, programCode, programLines, sampleNote } from '~/utils/program';
   import { MAX_SAMPLES, sampleMapOf } from '~/utils/samples';
   import { drumKinds, duckArg, newDrums, type DrumSettings } from '~/utils/drums';
-  import { oscillatorsOf, presets, type Preset } from '~/utils/presets';
+  import { drumsOf, oscillatorsOf, presets, type Preset } from '~/utils/presets';
   import { freeFnName, newFilterFn, type FilterFnSettings } from '~/utils/filterfn';
 
   const MAX_OSCILLATORS = 4;
@@ -20,7 +20,7 @@
   const activeId = ref(1);
 
   /* The drum machine, one at most; a song without drums has none */
-  const drums = ref<DrumSettings | null>(presets[0]!.drums ? newDrums() : null);
+  const drums = ref<DrumSettings | null>(drumsOf(presets[0]!));
   const drumsOpen = ref(true);
   function addDrums() {
     drums.value = newDrums();
@@ -185,7 +185,7 @@
     activeId.value = next[0]!.id;
     bpm.value = preset.bpm;
     beats.value = preset.beats;
-    drums.value = preset.drums ? newDrums() : null;
+    drums.value = drumsOf(preset);
     drumsOpen.value = false;
     /* A blank canvas starts without filter functions too; a song keeps them to try on it */
     if (preset.id === 'blank') {
