@@ -20,7 +20,6 @@
 
   const props = defineProps<{ settings: DrumSettings; playing: boolean; sidechain: boolean }>();
   const emit = defineEmits<{ remove: [] }>();
-  const open = defineModel<boolean>('open', { required: true });
 
   const d = props.settings;
   const { t, lang } = useLang();
@@ -103,34 +102,12 @@
 <template>
   <section :class="['card', { 'card--muted': d.muted }]" :aria-labelledby="`${uid}-title`">
     <header class="card__head">
-      <button
-        type="button"
-        class="card__toggle"
-        :aria-expanded="open"
-        :aria-controls="`${uid}-body`"
-        @click="open = !open"
-      >
-        <svg class="card__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+      <div class="card__toggle">
         <h2 :id="`${uid}-title`" class="card__title">{{ t('Trommer', 'Drums') }}</h2>
         <code class="card__notes">{{ summary }}</code>
-      </button>
+      </div>
 
       <div class="card__actions">
-        <button
-          type="button"
-          class="card__action"
-          :aria-pressed="d.muted"
-          :title="
-            d.muted
-              ? t('Slå trommerne til igen', 'Turn the drums back on')
-              : t('Slå trommerne fra (_trommer: i koden)', 'Mute the drums (_trommer: in the code)')
-          "
-          @click="d.muted = !d.muted"
-        >
-          {{ d.muted ? t('Slået fra', 'Muted') : t('Mute', 'Mute') }}
-        </button>
         <button type="button" class="card__action" :aria-label="t('Fjern trommerne', 'Remove the drums')" @click="emit('remove')">
           {{ t('Fjern', 'Remove') }}
         </button>
@@ -149,7 +126,7 @@
       small
     />
 
-    <div v-show="open" :id="`${uid}-body`" class="card__body">
+    <div :id="`${uid}-body`" class="card__body">
       <div class="pads" role="grid" :aria-label="t(`Trommemønster, ${d.stepCount} trin`, `Drum pattern, ${d.stepCount} steps`)" :style="{ '--steps': d.stepCount }">
         <div v-for="(kind, row) in d.kinds" :key="kind" class="pads__row" role="row">
           <span class="pads__name" role="rowheader">
@@ -317,7 +294,7 @@
     color: var(--ink);
     font: inherit;
     text-align: left;
-    cursor: pointer;
+    cursor: default;
   }
 
   .card__chevron {

@@ -8,7 +8,6 @@
   /* taken: the names the other filter functions have */
   const props = defineProps<{ settings: FilterFnSettings; users: number; taken: string[] }>();
   const emit = defineEmits<{ remove: [] }>();
-  const open = defineModel<boolean>('open', { required: true });
 
   const f = props.settings;
   const uid = useId();
@@ -66,19 +65,10 @@
 <template>
   <section class="card" :aria-labelledby="`${uid}-title`">
     <header class="card__head">
-      <button
-        type="button"
-        class="card__toggle"
-        :aria-expanded="open"
-        :aria-controls="`${uid}-body`"
-        @click="open = !open"
-      >
-        <svg class="card__chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+      <div class="card__toggle">
         <h2 :id="`${uid}-title`" class="card__title">{{ t('Filterfunktion', 'Filter function') }}</h2>
         <code class="card__notes">.{{ f.name }}(x)</code>
-      </button>
+      </div>
 
       <div class="card__actions">
         <button type="button" class="card__action" :aria-label="t('Fjern filterfunktionen', 'Remove the filter function')" @click="emit('remove')">
@@ -87,7 +77,7 @@
       </div>
     </header>
 
-    <div v-show="open" :id="`${uid}-body`" class="card__body">
+    <div :id="`${uid}-body`" class="card__body">
       <p class="card__note">
         <template v-if="lang === 'en'">
           A filter that opens on every note and closes again, the squelch of acid bass. It is written once with
@@ -194,7 +184,7 @@
     color: var(--ink);
     font: inherit;
     text-align: left;
-    cursor: pointer;
+    cursor: default;
   }
 
   .card__chevron {
