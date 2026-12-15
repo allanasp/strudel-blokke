@@ -27,7 +27,7 @@ export function usePageSeo(p: PageSeo) {
     robots: p.robots ?? 'index, follow, max-image-preview:large',
     author: 'Allan Asp',
     ogType: 'website',
-    ogSiteName: 'Strudel-blokke',
+    ogSiteName: 'Strudel Block',
     ogLocale: p.lang === 'en' ? 'en_GB' : 'da_DK',
     ogLocaleAlternate: p.lang === 'en' ? ['da_DK'] : ['en_GB'],
     ogUrl: url(p.lang),

@@ -33,4 +33,4 @@ export function encodeWav(channels: Float32Array[], sampleRate: number): Blob {
 
 /* A file name from the song and the tempo: Neonregn 130 BPM */
 export const fileBase = (song: string, bpm: number) =>
-  `${song.replace(/[\\/:*?"<>|]+/g, '').trim() || 'Strudel-blokke'} ${bpm} BPM`;
+  `${song.replace(/[\\/:*?"<>|]+/g, '').trim() || 'Strudel Block'} ${bpm} BPM`;

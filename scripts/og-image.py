@@ -17,8 +17,8 @@ def share_image():
     img = Image.new('RGB', (W, H), BG)
     d = ImageDraw.Draw(img)
 
-    d.text((72, 64), 'STRUDEL-', font=display(150), fill=INK)
-    d.text((72, 196), 'BLOKKE', font=display(150), fill=INK)
+    d.text((72, 64), 'STRUDEL', font=display(150), fill=INK)
+    d.text((72, 196), 'BLOCK', font=display(150), fill=INK)
     d.multiline_text((76, 372), 'Byg lyd med blokke.\nSe Strudel-koden\nskrive sig selv.', font=body(36), fill=INK2, spacing=10)
     d.text((76, 546), 'strudel.allanasp.dk', font=body(26), fill=INK3)
 

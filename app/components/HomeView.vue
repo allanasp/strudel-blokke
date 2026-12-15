@@ -6,15 +6,15 @@
 
   /* The Mac app is on GitHub's releases; this address always gives the newest one.
      Inside the app itself the link is left out. */
-  const APP_URL = 'https://github.com/allanasp/strudel-blokke/releases/latest/download/Strudel-blokke-mac.zip';
+  const APP_URL = 'https://github.com/allanasp/strudel-blokke/releases/latest/download/Strudel-Block-mac.zip';
   const inApp = ref(false);
   onMounted(() => (inApp.value = '__TAURI__' in window));
   const { siteUrl } = useRuntimeConfig().public;
   const l = lang.value;
 
   const title = t(
-    'Strudel-blokke · lær Strudel og live coding med en synth i browseren',
-    'Strudel-blokke · learn Strudel and live coding with a synth in your browser'
+    'Strudel Block · lær Strudel og live coding med en synth i browseren',
+    'Strudel Block · learn Strudel and live coding with a synth in your browser'
   );
   const description = t(
     'Skru på en synth i browseren, og se Strudel-koden skrive sig selv. Toner, akkorder, takter, filter og envelope, med koden klar til strudel.cc. Gratis.',
@@ -30,7 +30,7 @@
       )
     },
     {
-      q: t('Skal jeg kunne kode for at bruge Strudel-blokke?', 'Do I need to know how to code?'),
+      q: t('Skal jeg kunne kode for at bruge Strudel Block?', 'Do I need to know how to code?'),
       a: t(
         'Nej. Du skruer på knapper og spiller toner ind på et klaviatur. Koden skriver sig selv ved siden af, og den linje, du lige har ændret, lyser op. Sådan lærer du sproget ved at høre, hvad hver linje gør.',
         'No. You turn knobs and play notes on a keyboard. The code writes itself alongside, and the line you just changed lights up. That is how you learn the language: by hearing what each line does.'
@@ -74,8 +74,8 @@
     {
       q: t('Koster det noget?', 'Does it cost anything?'),
       a: t(
-        'Nej. Strudel-blokke er gratis og open source under MIT-licensen. Lyden laves af Strudel, som er AGPL-3.0.',
-        'No. Strudel-blokke is free and open source under the MIT licence. The sound is made by Strudel, which is AGPL-3.0.'
+        'Nej. Strudel Block er gratis og open source under MIT-licensen. Lyden laves af Strudel, som er AGPL-3.0.',
+        'No. Strudel Block is free and open source under the MIT licence. The sound is made by Strudel, which is AGPL-3.0.'
       )
     }
   ];
@@ -109,14 +109,14 @@
     path: '/',
     title,
     description,
-    imageAlt: t('Strudel-blokke: Strudel-kode ved siden af en pianoroll', 'Strudel-blokke: Strudel code beside a pianoroll'),
+    imageAlt: t('Strudel Block: Strudel-kode ved siden af en pianoroll', 'Strudel Block: Strudel code beside a pianoroll'),
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [
         {
           '@type': 'WebApplication',
           '@id': `${pageUrl}#app`,
-          name: 'Strudel-blokke',
+          name: 'Strudel Block',
           url: pageUrl,
           description,
           image: `${siteUrl}/og.png`,
@@ -151,7 +151,7 @@
   <main class="page">
     <header class="intro">
       <LangSwitch page="/" />
-      <h1 class="intro__title">Strudel-blokke</h1>
+      <h1 class="intro__title">Strudel Block</h1>
       <p class="intro__text">
         <template v-if="lang === 'en'">
           Build sound with blocks and watch the code write itself as you go. Every knob and slider is one line of
@@ -174,7 +174,7 @@
       </p>
       <p v-if="!inApp" class="intro__text">
         {{ t('Vil du have den som app?', 'Want it as an app?') }}
-        <a :href="APP_URL">{{ t('Hent Strudel-blokke til Mac', 'Get Strudel-blokke for Mac') }}</a>
+        <a :href="APP_URL">{{ t('Hent Strudel Block til Mac', 'Get Strudel Block for Mac') }}</a>
         {{
           t(
             '(Apple silicon, M1 eller nyere). Appen er ikke signeret, så første gang skal du åbne den via Systemindstillinger, Anonymitet og sikkerhed, Åbn alligevel.',
@@ -197,7 +197,7 @@
               started with, but hard to guess what <code>.lpq(6)</code> or <code>c3@3</code> does before you hear it.
             </p>
             <p>
-              Strudel-blokke turns that around. You start with the sound: an oscillator with waveform, envelope, filter
+              Strudel Block turns that around. You start with the sound: an oscillator with waveform, envelope, filter
               and gain, and a keyboard for the notes. Every time you change something, the code writes itself and the
               line lights up blue. The code is exactly what plays, so you can take it over to strudel.cc and keep going.
             </p>
@@ -210,7 +210,7 @@
               før man hører det.
             </p>
             <p>
-              Strudel-blokke vender det om. Du starter med lyden: en oscillator med bølgeform, envelope, filter og gain,
+              Strudel Block vender det om. Du starter med lyden: en oscillator med bølgeform, envelope, filter og gain,
               og et klaviatur til tonerne. Hver gang du ændrer noget, skriver koden sig selv, og linjen lyser blåt.
               Koden er præcis den, der spiller, så du kan tage den med over på strudel.cc og bygge videre.
             </p>
