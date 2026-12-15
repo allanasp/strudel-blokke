@@ -7,6 +7,7 @@ import { MAX_BARS, emptyBar, gridToMini, type BarCount, type StepCount } from '.
 import { DUCK_ORBIT } from './drums';
 import type { FilterFnSettings } from './filterfn';
 import type { UserSample } from './samples';
+import { effectCalls, type Effect } from './effects';
 
 export const vowelNames = ['a', 'e', 'i', 'o', 'u'] as const;
 export type Vowel = (typeof vowelNames)[number];
@@ -50,6 +51,8 @@ export interface OscillatorSettings {
   gain: number;
   /* Sidechain: it plays on its own orbit, which the kick pushes down, so it pumps */
   sidechain: boolean;
+  /* The effect rack: echo, reverb, distortion and crusher, at most one of each */
+  effects: Effect[];
   /* Strudel's views of this oscillator alone, ._scope() and the others in its code */
   views: OscillatorViews;
 }
@@ -83,6 +86,7 @@ export const defaultOscillator: OscillatorSettings = {
   fnAmount: 0.5,
   gain: 0.7,
   sidechain: false,
+  effects: [],
   views: { scope: true, spectrum: false, pianoroll: true }
 };
 
@@ -97,6 +101,7 @@ export function newOscillator(id: number, nth = 0): OscillatorSettings {
     id,
     grid: defaultOscillator.grid.map((bar) => [...bar]),
     vowels: [...defaultOscillator.vowels],
+    effects: [],
     views: { ...defaultOscillator.views }
   };
   if (nth === 1) {
@@ -126,10 +131,23 @@ export interface CodeLine {
   comment?: string;
 }
 
+/* Where an oscillator plays in the mix: the beats in a bar, which the echo's time counts in,
+   and its orbit, or null for Strudel's own first one */
+export interface Routing {
+  beats: number;
+  orbit: number | null;
+}
+const defaultRouting = (s: OscillatorSettings): Routing => ({ beats: 4, orbit: s.sidechain ? DUCK_ORBIT : null });
+
 /* The calls that make one oscillator's sound, one per setting. With the filter function
    blocks on the rack, an oscillator that uses one calls it by name instead of its own filter,
    and one that plays a sample of your own has its name in s(…) instead of the waveform's. */
-export function calls(s: OscillatorSettings, fns: FilterFnSettings[] = [], samples: UserSample[] = []) {
+export function calls(
+  s: OscillatorSettings,
+  fns: FilterFnSettings[] = [],
+  samples: UserSample[] = [],
+  routing: Routing = defaultRouting(s)
+) {
   const fnName = fns.find((f) => f.id === s.fnId)?.name;
   const sound = samples.find((x) => x.id === s.sampleId)?.name ?? s.waveform;
   const filter =
@@ -150,12 +168,18 @@ export function calls(s: OscillatorSettings, fns: FilterFnSettings[] = [], sampl
     { key: 'clip', method: 'clip', arg: round(s.clip, 2) },
     ...filter,
     { key: 'gain', method: 'gain', arg: round(s.gain, 2) },
-    ...(s.sidechain ? [{ key: 'orbit', method: 'orbit', arg: String(DUCK_ORBIT) }] : [])
+    ...s.effects.flatMap((e) => effectCalls(e, routing.beats)),
+    ...(routing.orbit != null ? [{ key: 'orbit', method: 'orbit', arg: String(routing.orbit) }] : [])
   ];
 }
 
 /* One oscillator as a chain of calls: note("…").s("…")… */
-export function chain(s: OscillatorSettings, fns: FilterFnSettings[] = [], samples: UserSample[] = []): string {
-  const [first, ...rest] = calls(s, fns, samples);
+export function chain(
+  s: OscillatorSettings,
+  fns: FilterFnSettings[] = [],
+  samples: UserSample[] = [],
+  routing: Routing = defaultRouting(s)
+): string {
+  const [first, ...rest] = calls(s, fns, samples, routing);
   return [`${first!.method}(${first!.arg})`, ...rest.map((l) => `  .${l.method}(${l.arg})`)].join('\n');
 }

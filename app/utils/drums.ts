@@ -88,6 +88,30 @@ export function newDrums(): DrumSettings {
   };
 }
 
+/* A song's own beat: the drum machine, the steps in a bar, and the steps each drum plays */
+export interface DrumPattern {
+  bank: DrumBank;
+  stepCount: DrumStepCount;
+  rows: Partial<Record<DrumKind, number[]>>;
+}
+
+/* The drums a song starts with: the usual drums on the card, and any others it plays */
+export function drumsFrom(p: DrumPattern): DrumSettings {
+  const d = newDrums();
+  const rows = emptyRows();
+  for (const k of drumKinds) {
+    const on = p.rows[k];
+    if (on) rows[k] = row(on);
+  }
+  return {
+    ...d,
+    bank: p.bank,
+    stepCount: p.stepCount,
+    kinds: drumKinds.filter((k) => startKinds.includes(k) || p.rows[k]),
+    rows
+  };
+}
+
 export function emptyRows(): Record<DrumKind, boolean[]> {
   return Object.fromEntries(drumKinds.map((k) => [k, row([])])) as Record<DrumKind, boolean[]>;
 }
@@ -149,7 +173,13 @@ export interface DrumVoice {
   calls: Omit<CodeLine, 'lead'>[];
 }
 
-export function drumVoices(d: DrumSettings, sidechain: boolean): DrumVoice[] {
+/* The orbits the kick pushes down as .duckorbit()'s argument: one is 2, several are "2:3",
+   which Strudel reads as one duck per orbit */
+export const duckArg = (duck: number[]) => (duck.length === 1 ? String(duck[0]) : JSON.stringify(duck.join(':')));
+
+/* targets is the orbits the kick pushes down, none without sidechain */
+export function drumVoices(d: DrumSettings, targets: number[]): DrumVoice[] {
+  const sidechain = targets.length > 0;
   const voice = (label: string, kinds: readonly DrumKind[], duck: boolean): DrumVoice => ({
     label,
     calls: [
@@ -158,7 +188,7 @@ export function drumVoices(d: DrumSettings, sidechain: boolean): DrumVoice[] {
       { key: `${label}:gain`, method: 'gain', arg: round(d.gain, 2) },
       ...(duck
         ? [
-            { key: `${label}:duckorbit`, method: 'duckorbit', arg: String(DUCK_ORBIT) },
+            { key: `${label}:duckorbit`, method: 'duckorbit', arg: duckArg(targets) },
             { key: `${label}:duckdepth`, method: 'duckdepth', arg: round(d.duckDepth, 2) },
             { key: `${label}:duckattack`, method: 'duckattack', arg: round(d.duckAttack, 3) }
           ]
