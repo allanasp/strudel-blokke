@@ -746,6 +746,7 @@
     min-width: 0;
   }
 
+  /* Taller than the screen, the code scrolls inside its own panel */
   .studio__code {
     grid-area: code;
     position: sticky;
@@ -753,6 +754,9 @@
     display: grid;
     gap: 16px;
     min-width: 0;
+    max-height: calc(100svh - 104px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .studio__error {
@@ -933,6 +937,8 @@
 
     .studio__code {
       position: static;
+      max-height: none;
+      overflow-y: visible;
     }
   }
 
@@ -951,10 +957,11 @@
       gap: 16px;
     }
 
+    /* Two short rows: play and the tempo, then the song and the code */
     .studio__bar {
       margin: 0 -24px;
-      padding: 10px 20px;
-      gap: 10px 16px;
+      padding: 8px 20px;
+      gap: 8px 12px;
     }
 
     /* A phone has no space bar */
@@ -962,8 +969,44 @@
       display: none;
     }
 
+    .rack__play {
+      min-height: 40px;
+      padding: 0 16px;
+    }
+
+    .bpm {
+      margin-right: 0;
+    }
+
+    .bpm__step {
+      width: 32px;
+      height: 32px;
+    }
+
+    .beats {
+      margin-left: 6px;
+    }
+
+    .beats .bpm__unit,
+    .song__label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
     .song {
+      flex: 1;
+      min-width: 0;
       margin-left: 0;
+    }
+
+    .song__select {
+      width: 100%;
+      max-width: none;
+      font-size: 16px;
     }
 
     .studio__code-toggle {
