@@ -149,11 +149,13 @@ export interface DrumVoice {
   calls: Omit<CodeLine, 'lead'>[];
 }
 
-/* duck is the orbits the kick pushes down, none without sidechain; several are written
-   "2:3", which Strudel reads as one duck per orbit */
+/* The orbits the kick pushes down as .duckorbit()'s argument: one is 2, several are "2:3",
+   which Strudel reads as one duck per orbit */
+export const duckArg = (duck: number[]) => (duck.length === 1 ? String(duck[0]) : JSON.stringify(duck.join(':')));
+
+/* duck is the orbits the kick pushes down, none without sidechain */
 export function drumVoices(d: DrumSettings, duck: number[]): DrumVoice[] {
   const sidechain = duck.length > 0;
-  const duckArg = duck.length === 1 ? String(duck[0]) : JSON.stringify(duck.join(':'));
   const voice = (label: string, kinds: readonly DrumKind[], duck: boolean): DrumVoice => ({
     label,
     calls: [
@@ -162,7 +164,7 @@ export function drumVoices(d: DrumSettings, duck: number[]): DrumVoice[] {
       { key: `${label}:gain`, method: 'gain', arg: round(d.gain, 2) },
       ...(duck
         ? [
-            { key: `${label}:duckorbit`, method: 'duckorbit', arg: duckArg },
+            { key: `${label}:duckorbit`, method: 'duckorbit', arg: duckArg(duck) },
             { key: `${label}:duckdepth`, method: 'duckdepth', arg: round(d.duckDepth, 2) },
             { key: `${label}:duckattack`, method: 'duckattack', arg: round(d.duckAttack, 3) }
           ]

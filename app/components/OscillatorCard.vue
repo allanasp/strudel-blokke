@@ -21,6 +21,8 @@
     samples?: UserSample[];
     /* The orbit it plays on, Strudel's mixer channel; null for the first, shared one */
     orbit?: number | null;
+    /* What the kick writes in .duckorbit(), when any oscillator pumps */
+    duckorbit?: string | null;
   }>();
   const emit = defineEmits<{ activate: []; remove: [] }>();
   const open = defineModel<boolean>('open', { required: true });
@@ -323,7 +325,7 @@
             )
           }}
           <code>.orbit({{ orbit ?? 2 }})</code>{{ t(', og stortrommen trykker kanalen ned med', ', and the kick pushes that orbit down with') }}
-          <code>.duckorbit({{ orbit ?? 2 }})</code>.
+          <code>.duckorbit({{ duckorbit ?? orbit ?? 2 }})</code>.
           {{
             t(
               'Hvor dybt den dykker, og hvor hurtigt den kommer op igen, sætter du på trommerne.',
