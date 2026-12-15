@@ -1,0 +1,40 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Strudel-blokke",
+  "version": "0.1.0",
+  "identifier": "dk.allanasp.strudel-blokke",
+  "build": {
+    "frontendDist": "../.output/public",
+    "devUrl": "http://localhost:3000",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run generate"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Strudel-blokke",
+        "width": 1280,
+        "height": 860,
+        "minWidth": 375,
+        "minHeight": 600,
+        "resizable": true,
+        "backgroundColor": "#0a0a09"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "category": "Music",
+    "shortDescription": "Byg lyd med blokke, og se Strudel-koden skrive sig selv",
+    "copyright": "MIT; Strudel er AGPL-3.0, kildekoden ligger på github.com/allanasp/strudel-blokke",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns"],
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    }
+  }
+}
