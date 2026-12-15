@@ -35,7 +35,7 @@ export interface RoomEffect extends EffectBase {
 export interface DistortEffect extends EffectBase {
   kind: 'distort';
   amount: number;
-  /* The level after it; distortion makes a sound much louder, so it starts at half */
+  /* The level after it; distortion makes a sound much louder, so it starts low */
   volume: number;
 }
 export interface CrushEffect extends EffectBase {
@@ -67,7 +67,7 @@ export function newEffect(kind: EffectKind): Effect {
     case 'room':
       return { kind, on: true, amount: 0.5, size: 4 };
     case 'distort':
-      return { kind, on: true, amount: 2, volume: 0.5 };
+      return { kind, on: true, amount: 2, volume: 0.3 };
     case 'crush':
       return { kind, on: true, bits: 6, coarse: 4 };
   }

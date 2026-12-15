@@ -14,6 +14,15 @@ Hver oscillator har:
 - **Gain** (`.gain(0.7)`)
 - **Visning**: Strudels egen scope, spektrum og pianoroll for netop den oscillator (`._scope()`, `._spectrum()`, `._pianoroll()`). De bliver vist på kortet, også når det er foldet sammen. Ved siden af koden står en samlet scope og pianoroll for alle oscillatorer.
 
+**Effekter**: hver oscillator har sit eget effektrack. Med **Tilføj effekt** vælger du ekko, rumklang, forvrængning eller crusher, hver højst én gang pr. oscillator. Hvert modul kan slås fra med **Bypass**, så det står uden for koden, men beholder sine indstillinger, og **Fjern** tager det væk. **Nulstil** fjerner dem alle.
+
+- **Ekko**: `.delay(0.5).delaysync(3/16).delayfeedback(0.5)`. Tiden vælges som nodeværdi, 1/4, punkteret 1/8, 1/8 eller 1/16, og regnes om til cyklusser ud fra taktarten, så den følger tempoet: i 4/4 er en punkteret 1/8 `3/16`, i 3/4 `1/4`. Det står med `.delaysync()`, for `.delaytime()` er i sekunder.
+- **Rumklang**: `.room(0.5).roomsize(4)`
+- **Forvrængning**: `.distort(2).distortvol(0.3)`. Forvrængning gør lyden meget kraftigere, så styrken bagefter starter lavt.
+- **Crusher**: `.crush(6).coarse(4)`, færre bits og færre samples.
+
+Ekko og rumklang hører til kanalen (`orbit`) i Strudel, så alle lyde på samme kanal deler dem. En oscillator med ekko eller rumklang spiller derfor på sin egen kanal fra `.orbit(3)` og op. Pumper den også med stortrommen, trykker stortrommen den kanal ned, og pumper flere, står de alle i `.duckorbit("3:4")`. Modulernes rækkefølge er kun visning; Strudel kører effekterne i sin egen faste rækkefølge.
+
 **Trommer** er en trommemaskine. Den starter med stortromme, lilletromme, hihat, åben hihat og klap, og under rækkerne kan du tilføje kant (`rim`), bækken (`cr`) og tre tammer (`ht`, `mt`, `lt`); krydset ved navnet fjerner en række igen. Hver får en række trin, 8, 12 eller 16 pr. takt, som du tænder og slukker; pilene flytter mellem trinene. Koden bliver ét mønster, `trommer: s("[bd ~]*4, [~ ~ sd ~]*2, [~ hh]*4")`, hvor en række, der gentager sig, skrives kort, og `.bank("RolandTR909")` vælger trommemaskinen: TR-909, TR-808, TR-707 eller LinnDrum. Lydene er de samme som på strudel.cc. **Fjern** tager trommerne væk, og **Tilføj trommer** sætter dem på igen.
 
 **Sidechain**: slå **Pump med stortrommen** til på en oscillator, så dykker den, hver gang stortrommen slår. Oscillatoren spiller på sin egen kanal, `.orbit(2)`, og stortrommen bliver sit eget mønster, `stortromme: s("[bd ~]*4").bank("RolandTR909").duckorbit(2).duckdepth(0.8).duckattack(0.2)`, så kun den trykker kanalen ned. Dybden og hvor hurtigt lyden kommer op igen, sætter du på trommerne. Sangen **Start** har en bas, der pumper sådan.
