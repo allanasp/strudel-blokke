@@ -28,5 +28,5 @@ pub fn run() {
       Ok(())
     })
     .run(tauri::generate_context!())
-    .expect("error while running Strudel-blokke");
+    .expect("error while running Strudel Block");
 }

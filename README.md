@@ -1,4 +1,4 @@
-# Strudel-blokke
+# Strudel Block
 
 Byg lyd med blokke, og se [Strudel](https://strudel.cc)-koden skrive sig selv imens. Hver knap og skyder svarer til én linje kode. Når du ændrer noget, lyser den linje op, så du kan se, hvad du lige har gjort.
 
@@ -68,7 +68,7 @@ Det kræver Rust (`brew install rust` eller [rustup](https://rustup.rs)) og Xcod
 
 ```bash
 npm run app:dev     # appen med Nuxt dev-serveren bag
-npm run app:build   # bygger Strudel-blokke.app i src-tauri/target/release/bundle/macos
+npm run app:build   # bygger Strudel Block.app i src-tauri/target/release/bundle/macos
 npm run app:dmg     # en .dmg til at dele appen
 ```
 

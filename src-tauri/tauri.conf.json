@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Strudel-blokke",
+  "productName": "Strudel Block",
   "version": "0.1.0",
   "identifier": "dk.allanasp.strudel-blokke",
   "build": {
@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Strudel-blokke",
+        "title": "Strudel Block",
         "width": 1280,
         "height": 860,
         "minWidth": 375,

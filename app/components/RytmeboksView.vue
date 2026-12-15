@@ -77,7 +77,7 @@
     path: '/rytmeboks',
     title,
     description,
-    imageAlt: t('Strudel-blokke: Strudel-kode ved siden af en pianoroll', 'Strudel-blokke: Strudel code beside a pianoroll'),
+    imageAlt: t('Strudel Block: Strudel-kode ved siden af en pianoroll', 'Strudel Block: Strudel code beside a pianoroll'),
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [
@@ -105,7 +105,7 @@
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Strudel-blokke', item: `${siteUrl}${pathIn('/', l)}` },
+            { '@type': 'ListItem', position: 1, name: 'Strudel Block', item: `${siteUrl}${pathIn('/', l)}` },
             { '@type': 'ListItem', position: 2, name: 'Rytmeboks', item: pageUrl }
           ]
         }
@@ -118,7 +118,7 @@
   <main class="page">
     <header class="intro">
       <div class="intro__bar">
-        <NuxtLink :to="path('/')" class="intro__back">← Strudel-blokke</NuxtLink>
+        <NuxtLink :to="path('/')" class="intro__back">← Strudel Block</NuxtLink>
         <LangSwitch page="/rytmeboks" />
       </div>
       <h1 class="intro__title">Rytmeboks</h1>
