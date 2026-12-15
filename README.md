@@ -56,6 +56,24 @@ npm install
 npm run dev
 ```
 
+## Mac-app
+
+Siden findes også som app til Mac, bygget med [Tauri](https://tauri.app). Appen er den samme statiske side i et vindue, så den spiller og skriver koden præcis som på strudel.allanasp.dk. Links til strudel.cc, GitHub og andre sider åbner i din browser (`app/plugins/tauri.client.ts`), og Matomo tæller ikke i appen, for den tæller kun på strudel.allanasp.dk.
+
+Trommerne og Strudels lyde hentes fra nettet som på siden, så appen skal have net for at spille trommer. Dine egne samples ligger i appen og virker uden net.
+
+Det kræver Rust (`brew install rust` eller [rustup](https://rustup.rs)) og Xcodes kommandolinjeværktøjer.
+
+```bash
+npm run app:dev     # appen med Nuxt dev-serveren bag
+npm run app:build   # bygger Strudel-blokke.app i src-tauri/target/release/bundle/macos
+npm run app:dmg     # en .dmg til at dele appen
+```
+
+`.dmg`'en sætter sit vindue op via Finder, så Terminal skal have lov til at styre Finder (Systemindstillinger, Anonymitet og sikkerhed, Automatisering).
+
+Appen er ikke signeret. Første gang skal du højreklikke på den og vælge Åbn. Skal andre kunne installere den uden advarsel, skal den signeres og notariseres med en Apple Developer-konto.
+
 ## Licens
 
 Koden i dette repo er MIT-licenseret, se [LICENSE](LICENSE). Den bygger på Strudel, som er AGPL-3.0, så den færdige side, hvor Strudel er bundlet med, er også underlagt AGPL-3.0. Kildekoden ligger her.
