@@ -7,10 +7,11 @@
    ._scope(), ._spectrum() and ._pianoroll(), like in the Strudel REPL. What runs is the same
    patterns in a stack(), each drawing its views on its own card's canvases, and the whole
    stack drawn once more, all together, beside the code. */
-import { calls, chain, viewKeys, type CodeLine, type OscillatorSettings } from './oscillator';
+import { calls, chain, viewKeys, type CodeLine, type OscillatorSettings, type Routing } from './oscillator';
+import { needsOrbit } from './effects';
 import { filterFnCode, filterFnLines, type FilterFnSettings } from './filterfn';
 import type { UserSample } from './samples';
-import { DRUM_LABEL, KICK_LABEL, drumVoices, voiceChain, type DrumSettings } from './drums';
+import { DRUM_LABEL, DUCK_ORBIT, KICK_LABEL, drumVoices, voiceChain, type DrumSettings } from './drums';
 
 export const MIN_BPM = 30;
 export const MAX_BPM = 240;
@@ -70,6 +71,31 @@ export function labelsOf(oscillators: OscillatorSettings[], reserved: string[] =
   return labels;
 }
 
+/* The orbits, Strudel's mixer channels. The drums and a plain oscillator play on Strudel's
+   own first one. One that pumps with the kick plays on orbit 2, which the kick pushes down.
+   One with an echo or a reverb gets an orbit of its own from 3 up, since those effects
+   belong to the orbit and would otherwise be shared; if it pumps too, the kick pushes
+   that orbit down as well. */
+export const FX_ORBIT = 3;
+export function orbitsOf(oscillators: OscillatorSettings[]): Map<number, number | null> {
+  let next = FX_ORBIT;
+  return new Map(
+    oscillators.map((o) => [o.id, needsOrbit(o.effects) ? next++ : o.sidechain ? DUCK_ORBIT : null])
+  );
+}
+
+/* The orbits the kick pushes down: those of the oscillators that pump and play */
+export function duckTargets(oscillators: OscillatorSettings[]): number[] {
+  const orbits = orbitsOf(oscillators);
+  const targets = oscillators.filter((o) => o.sidechain && !o.muted).map((o) => orbits.get(o.id) ?? DUCK_ORBIT);
+  return [...new Set(targets)].sort((a, b) => a - b);
+}
+
+const routingOf = (oscillators: OscillatorSettings[], tempo: Tempo) => {
+  const orbits = orbitsOf(oscillators);
+  return (o: OscillatorSettings): Routing => ({ beats: tempo.beats, orbit: orbits.get(o.id) ?? null });
+};
+
 /* The code on screen, line by line */
 export function programLines(
   oscillators: OscillatorSettings[],
@@ -83,6 +109,7 @@ export function programLines(
      with drums get a label, $: or its name, and a muted one has _ in front */
   const labelled = oscillators.length > 1 || !!drums || oscillators.some((o) => o.muted || o.name);
   const labels = labelsOf(oscillators, drums ? [DRUM_LABEL, KICK_LABEL] : []);
+  const routing = routingOf(oscillators, tempo);
   const head: CodeLine[] = [
     { key: 'tempo', lead: '', method: 'setcpm', arg: tempoArg(tempo) },
     { key: 'tempo:gap', lead: '', method: '', arg: '' },
@@ -91,7 +118,7 @@ export function programLines(
   ];
   return head.concat(
     oscillators.flatMap((o, i) => {
-      const lines: CodeLine[] = calls(o, fns, samples).map((c, j) => ({
+      const lines: CodeLine[] = calls(o, fns, samples, routing(o)).map((c, j) => ({
         key: `${o.id}:${c.key}`,
         lead: j === 0 ? (labelled ? `${o.muted ? '_' : ''}${labels.get(o.id)}: ` : '') : '  .',
         method: c.method,
@@ -104,7 +131,7 @@ export function programLines(
       if (i < oscillators.length - 1 || drums) lines.push({ key: `${o.id}:gap`, lead: '', method: '', arg: '' });
       return lines;
     }),
-    drums ? drumLines(drums, sidechain) : []
+    drums ? drumLines(drums, sidechain ? duckTargets(oscillators) : []) : []
   );
 }
 
@@ -127,8 +154,8 @@ export function sampleNote(oscillators: OscillatorSettings[], samples: UserSampl
 }
 
 /* The drums, trommer: s("bd*4, …").bank(…), and their scope like an oscillator's */
-function drumLines(d: DrumSettings, sidechain: boolean): CodeLine[] {
-  return drumVoices(d, sidechain).flatMap((v, i) => {
+function drumLines(d: DrumSettings, duck: number[]): CodeLine[] {
+  return drumVoices(d, duck).flatMap((v, i) => {
     const lines: CodeLine[] = v.calls.map((c, j) => ({
       ...c,
       lead: j === 0 ? `${d.muted ? '_' : ''}${v.label}: ` : '  .'
@@ -139,7 +166,7 @@ function drumLines(d: DrumSettings, sidechain: boolean): CodeLine[] {
 }
 
 /* One oscillator as it runs: its sound, its own analyser, and its own views */
-function voice(o: OscillatorSettings, fns: FilterFnSettings[], samples: UserSample[]) {
+function voice(o: OscillatorSettings, fns: FilterFnSettings[], samples: UserSample[], routing: Routing) {
   const id = analyserId(o);
   const views = [
     o.views.spectrum
@@ -149,7 +176,7 @@ function voice(o: OscillatorSettings, fns: FilterFnSettings[], samples: UserSamp
     /* Only notes go in the mixed pianoroll; drums have no pitch to draw */
     `.tag(${MIX_PIANOROLL_ID})`
   ].filter(Boolean);
-  return [chain(o, fns, samples), ...views.map((v) => `  ${v}`)].join('\n');
+  return [chain(o, fns, samples, routing), ...views.map((v) => `  ${v}`)].join('\n');
 }
 
 /* What actually runs */
@@ -162,9 +189,10 @@ export function programCode(
   samples: UserSample[] = []
 ): string {
   const playing = oscillators.filter((o) => !o.muted);
-  const voices = playing.map((o) => voice(o, fns, samples));
+  const routing = routingOf(oscillators, tempo);
+  const voices = playing.map((o) => voice(o, fns, samples, routing(o)));
   if (drums && !drums.muted) {
-    for (const v of drumVoices(drums, sidechain)) voices.push(`${voiceChain(v)}\n  .analyze(${DRUM_ANALYSER_ID})`);
+    for (const v of drumVoices(drums, sidechain ? duckTargets(oscillators) : [])) voices.push(`${voiceChain(v)}\n  .analyze(${DRUM_ANALYSER_ID})`);
   }
   const head = [tempoLine(tempo), ...fns.map(filterFnCode)];
   if (voices.length === 0) return [...head, 'silence'].join('\n');

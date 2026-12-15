@@ -2,7 +2,7 @@
   /* The rack: the oscillators, each a card that folds out with its own views, and beside
      them what they make together: play and stop, the tempo, the mixed views, and the code. */
   import { newOscillator, type OscillatorSettings } from '~/utils/oscillator';
-  import { DRUM_ANALYSER_ID, MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, programCode, programLines, sampleNote } from '~/utils/program';
+  import { DRUM_ANALYSER_ID, MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, orbitsOf, programCode, programLines, sampleNote } from '~/utils/program';
   import { MAX_SAMPLES, sampleMapOf } from '~/utils/samples';
   import { drumKinds, newDrums, type DrumSettings } from '~/utils/drums';
   import { oscillatorsOf, presets, type Preset } from '~/utils/presets';
@@ -97,6 +97,8 @@
   const tempo = computed(() => ({ bpm: bpm.value, beats: beats.value }));
   /* The kick pushes down the oscillators set to pump with it */
   const sidechain = computed(() => oscillators.some((o) => o.sidechain && !o.muted));
+  /* Each oscillator's orbit: its own with an echo or a reverb, 2 when it pumps */
+  const orbits = computed(() => orbitsOf(oscillators));
   const lines = computed(() => [
     ...sampleNote(oscillators, samples, lang.value),
     ...programLines(oscillators, tempo.value, drums.value, sidechain.value, filterFns, samples)
@@ -235,6 +237,7 @@
         :can-remove="oscillators.length > 1"
         :fns="filterFns"
         :samples="samples"
+        :orbit="orbits.get(osc.id) ?? null"
         @activate="activeId = osc.id"
         @remove="remove(osc.id)"
       />

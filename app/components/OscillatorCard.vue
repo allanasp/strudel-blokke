@@ -6,6 +6,7 @@
   import { analyserId } from '~/utils/program';
   import { filterFnSound, type FilterFnSettings } from '~/utils/filterfn';
   import type { UserSample } from '~/utils/samples';
+  import { effectSound } from '~/utils/effects';
   import type { Bilingual } from '~/composables/useLang';
 
   const props = defineProps<{
@@ -18,6 +19,8 @@
     fns?: FilterFnSettings[];
     /* The samples of your own it can play instead of a waveform */
     samples?: UserSample[];
+    /* The orbit it plays on, Strudel's mixer channel; null for the first, shared one */
+    orbit?: number | null;
   }>();
   const emit = defineEmits<{ activate: []; remove: [] }>();
   const open = defineModel<boolean>('open', { required: true });
@@ -63,7 +66,8 @@
       sustain: s.sustain,
       release: s.release,
       gain: s.gain,
-      ...(fn.value ? filterFnSound(fn.value, s.fnAmount) : { [f]: s.cutoff, [q]: s.resonance })
+      ...(fn.value ? filterFnSound(fn.value, s.fnAmount) : { [f]: s.cutoff, [q]: s.resonance }),
+      ...effectSound(s.effects)
     };
   });
 
@@ -284,6 +288,11 @@
         <RangeControl v-model="s.gain" label="Gain" :min="0" :max="1.2" :step="0.01" />
       </fieldset>
 
+      <section class="group" :aria-labelledby="`${uid}-fx`">
+        <h3 :id="`${uid}-fx`" class="group__title">{{ t('Effekter', 'Effects') }}</h3>
+        <EffectRack :effects="s.effects" :orbit="orbit ?? null" />
+      </section>
+
       <fieldset class="group">
         <legend class="group__title">{{ t('Visning', 'Views') }}</legend>
         <div class="seg">
@@ -313,8 +322,8 @@
               'The sound dips every time the kick hits and comes back up in between. It plays on its own orbit,'
             )
           }}
-          <code>.orbit(2)</code>{{ t(', og stortrommen trykker kanalen ned med', ', and the kick pushes that orbit down with') }}
-          <code>.duckorbit(2)</code>.
+          <code>.orbit({{ orbit ?? 2 }})</code>{{ t(', og stortrommen trykker kanalen ned med', ', and the kick pushes that orbit down with') }}
+          <code>.duckorbit({{ orbit ?? 2 }})</code>.
           {{
             t(
               'Hvor dybt den dykker, og hvor hurtigt den kommer op igen, sætter du på trommerne.',

@@ -213,6 +213,10 @@
               <code>s("bd*4")</code> {{ t('og', 'and') }} <code>.bank()</code>
             </li>
             <li>{{ t('Sidechain, så en bas pumper med stortrommen, med', 'Sidechain, so a bass pumps with the kick, with') }} <code>.duckorbit()</code></li>
+            <li>
+              {{ t('Ekko, rumklang, forvrængning og crusher på hver oscillator med', 'Echo, reverb, distortion and crusher on each oscillator with') }}
+              <code>.delay()</code>, <code>.room()</code>, <code>.distort()</code> {{ t('og', 'and') }} <code>.crush()</code>
+            </li>
             <li>{{ t('Scope, spektrum og pianoroll for hver lyd og for det hele', 'Scope, spectrum and pianoroll for each sound and for everything') }}</li>
           </ul>
         </div>
