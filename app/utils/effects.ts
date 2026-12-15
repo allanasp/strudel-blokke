@@ -35,6 +35,8 @@ export interface RoomEffect extends EffectBase {
 export interface DistortEffect extends EffectBase {
   kind: 'distort';
   amount: number;
+  /* The level after it; distortion makes a sound much louder, so it starts at half */
+  volume: number;
 }
 export interface CrushEffect extends EffectBase {
   kind: 'crush';
@@ -65,7 +67,7 @@ export function newEffect(kind: EffectKind): Effect {
     case 'room':
       return { kind, on: true, amount: 0.5, size: 4 };
     case 'distort':
-      return { kind, on: true, amount: 2 };
+      return { kind, on: true, amount: 2, volume: 0.5 };
     case 'crush':
       return { kind, on: true, bits: 6, coarse: 4 };
   }
@@ -107,7 +109,10 @@ export function effectCalls(e: Effect, beats: number) {
         { key: key('size'), method: 'roomsize', arg: round(e.size, 1) }
       ];
     case 'distort':
-      return [{ key: key('amount'), method: 'distort', arg: round(e.amount, 1) }];
+      return [
+        { key: key('amount'), method: 'distort', arg: round(e.amount, 1) },
+        { key: key('volume'), method: 'distortvol', arg: round(e.volume, 2) }
+      ];
     case 'crush':
       return [
         { key: key('bits'), method: 'crush', arg: round(e.bits, 0) },
@@ -126,7 +131,7 @@ export function effectSound(effects: Effect[]): Record<string, number> {
       const [n, d] = e.time.split('/').map(Number) as [number, number];
       Object.assign(out, { delay: e.amount, delaysync: n / d, delayfeedback: e.feedback });
     } else if (e.kind === 'room') Object.assign(out, { room: e.amount, roomsize: e.size });
-    else if (e.kind === 'distort') out.distort = e.amount;
+    else if (e.kind === 'distort') Object.assign(out, { distort: e.amount, distortvol: e.volume });
     else Object.assign(out, { crush: e.bits, coarse: e.coarse });
   }
   return out;

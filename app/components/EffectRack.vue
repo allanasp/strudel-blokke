@@ -129,6 +129,7 @@
           </div>
           <div v-else-if="e.kind === 'distort'" class="grid">
             <RangeControl v-model="e.amount" :label="t('Mængde (distort)', 'Amount (distort)')" :min="0" :max="10" :step="0.1" :digits="1" />
+            <RangeControl v-model="e.volume" :label="t('Styrke bagefter (distortvol)', 'Level after (distortvol)')" :min="0" :max="1" :step="0.01" />
           </div>
           <div v-else class="grid">
             <RangeControl v-model="e.bits" :label="t('Bits (crush), færre er grovere', 'Bits (crush), fewer is rougher')" :min="1" :max="16" :step="1" :digits="0" />
