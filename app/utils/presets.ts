@@ -4,6 +4,7 @@
    a note (db5), a chord (f5,ab5), a split step (db5|f5), a rest (~) or a hold (_). */
 import { MAX_BARS, MAX_STEPS, REST, type BarCount, type StepCount } from './notes';
 import { newOscillator, type OscillatorSettings } from './oscillator';
+import { drumsFrom, newDrums, type DrumPattern, type DrumSettings } from './drums';
 import { tx, type Bilingual, type Lang } from '~/composables/useLang';
 
 export interface Preset {
@@ -15,8 +16,8 @@ export interface Preset {
   bpm: number;
   /* Beats in a bar, which the tempo counts: 3 in 3/4 and in 9/8 */
   beats: number;
-  /* A plain beat on the drum machine under it */
-  drums?: boolean;
+  /* A plain beat on the drum machine under it, or a beat of its own */
+  drums?: boolean | DrumPattern;
   oscillators: (Partial<Omit<OscillatorSettings, 'id' | 'grid' | 'name'>> & {
     /* The card's name, in the language the page is in */
     name?: Bilingual;
@@ -42,9 +43,17 @@ export function oscillatorsOf(preset: Preset, firstId: number, lang: Lang = 'da'
       ...settings,
       ...(name ? { name: tx(name, lang) } : {}),
       grid,
-      views: { ...base.views, ...settings.views }
+      views: { ...base.views, ...settings.views },
+      /* Its own copies, so changing an effect does not change the song */
+      effects: (settings.effects ?? base.effects).map((e) => ({ ...e }))
     };
   });
+}
+
+/* The drum machine a song starts with, or none */
+export function drumsOf(preset: Preset): DrumSettings | null {
+  if (!preset.drums) return null;
+  return preset.drums === true ? newDrums() : drumsFrom(preset.drums);
 }
 
 /* The soft piano-like sound the Debussy is played with: a quick, gentle attack and a long fade */
@@ -198,6 +207,96 @@ export const presets: Preset[] = [
         bars: 4,
         stepCount: 3,
         score: ['~ f#5 a5', 'g5 f#5 c#5', 'b4 c#5 d5', 'a4 _ _'],
+        views: { scope: false, spectrum: false, pianoroll: true }
+      }
+    ]
+  },
+  {
+    id: 'neon-rain',
+    title: { da: 'Neonregn', en: 'Neon Rain' },
+    about: {
+      da: 'Kold synthpop i 80er-stil på 130 BPM. En bas i 16.-dele hopper mellem oktaverne, et kort tema gentager sig med ekko i punkterede ottendedele, og en mørk pad pumper med stortrommen. LinnDrum med en hurtig rulle i stortrommen på sidste slag.',
+      en: 'Cold 80s-style synthpop at 130 BPM. A bass in sixteenths jumps between octaves, a short theme repeats with an echo in dotted eighths, and a dark pad pumps with the kick. LinnDrum with a quick roll in the kick on the last beat.'
+    },
+    bpm: 130,
+    beats: 4,
+    drums: {
+      bank: 'LinnDrum',
+      stepCount: 16,
+      rows: {
+        bd: [0, 4, 8, 12, 13, 14, 15],
+        sd: [4, 12],
+        cp: [4, 12],
+        hh: [0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15],
+        oh: [2, 6, 10, 14]
+      }
+    },
+    oscillators: [
+      {
+        /* Short, plucked notes an octave apart, over D, D, B-flat and C */
+        name: { da: 'Bas', en: 'Bass' },
+        waveform: 'sawtooth',
+        attack: 0.005,
+        decay: 0.12,
+        sustain: 0.2,
+        release: 0.05,
+        clip: 0.8,
+        filter: 'lpf',
+        cutoff: 900,
+        resonance: 8,
+        gain: 0.65,
+        bars: 4,
+        stepCount: 16,
+        score: [
+          'd2 d3 d2 d2 d3 d2 d2 d3 d2 d2 d3 d2 d3 d2 d2 d3',
+          'd2 d3 d2 d2 d3 d2 d2 d3 d2 d2 d3 d2 d3 d2 d2 d3',
+          'bb1 bb2 bb1 bb1 bb2 bb1 bb1 bb2 bb1 bb1 bb2 bb1 bb2 bb1 bb1 bb2',
+          'c2 c3 c2 c2 c3 c2 c2 c3 c2 c2 c3 c2 c3 c2 c2 c3'
+        ],
+        views: { scope: true, spectrum: false, pianoroll: false }
+      },
+      {
+        /* A few notes with room between them, which the echo fills */
+        name: { da: 'Tema', en: 'Theme' },
+        waveform: 'square',
+        attack: 0.01,
+        decay: 0.25,
+        sustain: 0.3,
+        release: 0.2,
+        clip: 1,
+        filter: 'lpf',
+        cutoff: 2400,
+        resonance: 2,
+        gain: 0.4,
+        effects: [{ kind: 'delay', on: true, amount: 0.45, time: '3/16', feedback: 0.45 }],
+        bars: 4,
+        stepCount: 16,
+        score: [
+          'a4 _ _ ~ c5 _ a4 ~ f4 _ _ ~ ~ ~ ~ ~',
+          'a4 _ _ ~ c5 _ d5 ~ e5 _ _ ~ ~ ~ ~ ~',
+          'f5 _ _ ~ d5 _ bb4 ~ a4 _ _ ~ ~ ~ ~ ~',
+          'g4 _ _ ~ e4 _ g4 ~ c5 _ _ ~ ~ ~ ~ ~'
+        ],
+        views: { scope: false, spectrum: false, pianoroll: true }
+      },
+      {
+        /* Slow chords under it all, pushed down by every kick */
+        name: { da: 'Pad', en: 'Pad' },
+        waveform: 'sawtooth',
+        attack: 0.3,
+        decay: 0.5,
+        sustain: 0.8,
+        release: 0.6,
+        clip: 1,
+        filter: 'lpf',
+        cutoff: 700,
+        resonance: 1,
+        gain: 0.45,
+        sidechain: true,
+        effects: [{ kind: 'room', on: true, amount: 0.4, size: 6 }],
+        bars: 4,
+        stepCount: 4,
+        score: ['d3,f3,a3 _ _ _', 'd3,f3,c4 _ _ _', 'bb2,d3,f3 _ _ _', 'c3,e3,g3 _ _ _'],
         views: { scope: false, spectrum: false, pianoroll: true }
       }
     ]
