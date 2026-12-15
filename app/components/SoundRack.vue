@@ -2,13 +2,16 @@
   /* The rack, laid out like a small studio: the transport bar on top, the tracks on the left,
      the one track you work on in the middle, and the code on the right. Every track stays
      mounted, so its views and its notes keep going while another is open. */
-  import { newOscillator, type OscillatorSettings, type Waveform } from '~/utils/oscillator';
+  import { chain, newOscillator, type OscillatorSettings, type Waveform } from '~/utils/oscillator';
+  import { DRUM_CHANNEL, PPQ, gmDrums, writeMidi, type MidiNote, type MidiTrack } from '~/utils/midi';
+  import { fileBase } from '~/utils/wav';
+  import type { QueriedNote } from '~/composables/useStrudel';
   import type { Bilingual } from '~/composables/useLang';
   import { DRUM_ANALYSER_ID, MAX_BPM, MIN_BPM, analyserId, beatCounts, drawIds, duckTargets, orbitsOf, programCode, programLines, sampleNote } from '~/utils/program';
   import { MAX_SAMPLES, sampleMapOf } from '~/utils/samples';
-  import { duckArg, newDrums, type DrumSettings } from '~/utils/drums';
+  import { drumVoices, duckArg, newDrums, voiceChain, type DrumSettings } from '~/utils/drums';
   import { drumsOf, oscillatorsOf, presets, type Preset } from '~/utils/presets';
-  import { freeFnName, newFilterFn, type FilterFnSettings } from '~/utils/filterfn';
+  import { filterFnCode, freeFnName, newFilterFn, type FilterFnSettings } from '~/utils/filterfn';
 
   const MAX_OSCILLATORS = 4;
   const { t, lang } = useLang();
@@ -115,7 +118,7 @@
     ...(drums.value && !drums.value.muted ? [DRUM_ANALYSER_ID] : [])
   ]);
 
-  const { playing, error, play, stop, update, setSamples } = useStrudel();
+  const { playing, error, play, stop, update, setSamples, master, query } = useStrudel();
   /* Strudel is told the samples' names and files before it plays them */
   watchEffect(() => setSamples(sampleMapOf(samples)));
 
@@ -133,6 +136,92 @@
   const onNarrow = () => (codeShown.value = !narrow?.matches);
 
   const toggle = () => (playing.value ? stop() : play(code.value, drawn.value));
+
+  /* In the Mac app a file goes to Downloads; on the web the browser asks or saves it */
+  const inApp = ref(false);
+
+  /* Recording: what plays, after the effects, as a WAV named after the song and tempo.
+     It starts the music if it is stopped, and stopping the music ends the recording. */
+  const recorder = useRecorder();
+  const fileName = () => fileBase(tx(current.value.title, lang.value), bpm.value);
+  const recError = ref('');
+  async function toggleRecord() {
+    if (recorder.recording.value) return recorder.stop();
+    recError.value = '';
+    try {
+      if (!playing.value) await play(code.value, drawn.value);
+      const { ctx, node } = await master();
+      await recorder.start(ctx, node, fileName());
+    } catch (e) {
+      recError.value = t('Optagelsen kunne ikke starte: ', 'The recording could not start: ') + (e instanceof Error ? e.message : String(e));
+    }
+  }
+  watch(playing, (now) => !now && recorder.stop());
+  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+  const megabytes = (bytes: number) => (bytes / 1_000_000).toLocaleString(lang.value === 'da' ? 'da-DK' : 'en-GB', { maximumFractionDigits: 1 });
+
+  /* MIDI: each track's own code is asked for its notes, so what is written is what plays.
+     One bar is one cycle; the loop is as long as the longest track, or a length you pick. */
+  const loopBars = computed(() => Math.max(1, ...oscillators.filter((o) => !o.muted).map((o) => o.bars)));
+  const midiBars = ref(0);
+  const midiLengths = [4, 8, 16];
+  const midiStatus = ref('');
+  const exporting = ref(false);
+  function save(blob: Blob, name: string) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+  async function exportMidi() {
+    exporting.value = true;
+    midiStatus.value = '';
+    try {
+      const cycles = midiBars.value || loopBars.value;
+      const ticks = (cyclesAt: number) => Math.round(cyclesAt * beats.value * PPQ);
+      const toMidi = (n: QueriedNote, key: number): MidiNote => ({
+        tick: ticks(n.begin),
+        length: Math.max(1, ticks((n.end - n.begin) * n.clip)),
+        key,
+        velocity: Math.round(127 * Math.min(1, n.gain * n.velocity))
+      });
+      const head = filterFns.map(filterFnCode).join('\n');
+      const tracks: MidiTrack[] = [];
+      let channel = 0;
+      for (const [i, o] of oscillators.entries()) {
+        if (o.muted) continue;
+        const notes = await query(`${head}\n${chain(o, filterFns, samples)}`, cycles);
+        tracks.push({ name: oscName(o, i), channel, notes: notes.flatMap((n) => (n.key == null ? [] : [toMidi(n, n.key)])) });
+        /* Channel 10 is the drums' */
+        channel = channel + 1 === DRUM_CHANNEL ? DRUM_CHANNEL + 1 : channel + 1;
+      }
+      if (drums.value && !drums.value.muted) {
+        const notes: MidiNote[] = [];
+        for (const v of drumVoices(drums.value, [])) {
+          for (const n of await query(voiceChain(v), cycles)) {
+            const key = n.s ? gmDrums[n.s] : undefined;
+            if (key) notes.push(toMidi(n, key));
+          }
+        }
+        tracks.push({ name: t('Trommer', 'Drums'), channel: DRUM_CHANNEL, notes });
+      }
+      const name = fileName();
+      save(new Blob([writeMidi({ name, bpm: bpm.value, beats: beats.value, tracks })], { type: 'audio/midi' }), `${name}.mid`);
+      const count = tracks.reduce((sum, x) => sum + x.notes.length, 0);
+      midiStatus.value = t(
+        `${name}.mid: ${tracks.length} spor, ${count} toner, ${cycles} takter.${inApp.value ? ' Gemt i Overførsler.' : ''}`,
+        `${name}.mid: ${tracks.length} tracks, ${count} notes, ${cycles} bars.${inApp.value ? ' Saved in Downloads.' : ''}`
+      );
+    } catch (e) {
+      midiStatus.value = t('MIDI-filen kunne ikke laves: ', 'The MIDI file could not be made: ') + (e instanceof Error ? e.message : String(e));
+    } finally {
+      exporting.value = false;
+    }
+  }
 
   /* Space starts and stops, wherever you are on the page, except while typing */
   function typing(e: KeyboardEvent) {
@@ -152,6 +241,7 @@
   }
 
   onMounted(() => {
+    inApp.value = '__TAURI__' in window;
     narrow = window.matchMedia('(max-width: 820px)');
     onNarrow();
     narrow.addEventListener('change', onNarrow);
@@ -165,6 +255,7 @@
     window.removeEventListener('keydown', onSpace);
     window.removeEventListener('keyup', onSpace);
     clearTimeout(timer);
+    recorder.stop();
     stop();
   });
 
@@ -255,6 +346,22 @@
         {{ playing ? t('Stop', 'Stop') : t('Spil', 'Play') }}
         <kbd class="rack__key">{{ t('Mellemrum', 'Space') }}</kbd>
       </button>
+      <button
+        type="button"
+        :class="['rec', { 'rec--on': recorder.recording.value }]"
+        :aria-pressed="recorder.recording.value"
+        @click="toggleRecord"
+      >
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <rect v-if="recorder.recording.value" x="3.5" y="3.5" width="9" height="9" rx="1" fill="currentColor" />
+          <circle v-else cx="8" cy="8" r="5" fill="currentColor" />
+        </svg>
+        <template v-if="recorder.recording.value">
+          {{ t('Stop optagelse', 'Stop recording') }}
+          <span class="rec__time">REC {{ clock(recorder.seconds.value) }}</span>
+        </template>
+        <template v-else>{{ t('Optag', 'Record') }}</template>
+      </button>
       <div class="bpm" role="group" aria-label="Tempo">
         <button type="button" class="bpm__step" :aria-label="t('Langsommere', 'Slower')" :disabled="bpm <= MIN_BPM" @click="setBpm(bpm - 1)">−</button>
         <label class="bpm__field">
@@ -300,9 +407,38 @@
         </svg>
         {{ codeShown ? t('Skjul koden', 'Hide the code') : t('Vis koden', 'Show the code') }}
       </button>
+      <p class="rec__status" role="status">
+        <template v-if="recorder.recording.value">{{ t('Optager. Tryk Stop optagelse, når du er færdig.', 'Recording. Press Stop recording when you are done.') }}</template>
+        <template v-else-if="recError">{{ recError }}</template>
+        <template v-else-if="recorder.result.value">
+          <a class="rec__file" :href="recorder.result.value.url" :download="recorder.result.value.name">
+            {{ t('Hent', 'Download') }} {{ recorder.result.value.name }}
+          </a>
+          <span class="rec__meta">
+            WAV, {{ clock(recorder.result.value.seconds) }}, {{ megabytes(recorder.result.value.bytes) }} MB{{
+              inApp ? t('. Gemmes i Overførsler', '. Saved in Downloads') : ''
+            }}
+          </span>
+        </template>
+      </p>
     </div>
 
     <!-- The tracks: pick one to work on, mute any of them -->
+    <!-- Everything together, across the whole width: the waves added up, and every
+         track's notes in one pianoroll -->
+    <section class="studio__views" :aria-label="t('Hele lyden', 'The whole sound')">
+      <StrudelViews
+        owner="mix"
+        :analysers="mixAnalysers"
+        scope
+        :spectrum="false"
+        pianoroll
+        wide
+        :playing="playing"
+        :waveform="firstWave"
+      />
+    </section>
+
     <nav class="tracks" :aria-label="t('Spor', 'Tracks')">
       <h2 class="tracks__title">{{ t('Spor', 'Tracks') }}</h2>
       <ul class="tracks__list">
@@ -402,6 +538,21 @@
         </div>
       </div>
 
+      <section class="export" aria-labelledby="export-title">
+        <h3 id="export-title" class="export__title">MIDI</h3>
+        <label class="export__len">
+          <span>{{ t('Længde', 'Length') }}</span>
+          <select v-model.number="midiBars" class="export__select">
+            <option :value="0">{{ t(`Løkken, ${loopBars} ${loopBars === 1 ? 'takt' : 'takter'}`, `The loop, ${loopBars} ${loopBars === 1 ? 'bar' : 'bars'}`) }}</option>
+            <option v-for="n in midiLengths" :key="n" :value="n">{{ t(`${n} takter`, `${n} bars`) }}</option>
+          </select>
+        </label>
+        <button type="button" class="export__button" :disabled="exporting" @click="exportMidi">
+          {{ t('Eksportér MIDI', 'Export MIDI') }}
+        </button>
+        <p class="export__status" role="status">{{ midiStatus }}</p>
+      </section>
+
       <p class="tracks__song">{{ tx(current.about, lang) }}</p>
     </nav>
 
@@ -452,16 +603,6 @@
     </div>
 
     <aside v-show="codeShown" id="studio-code" class="studio__code" :aria-label="t('Lyden og koden', 'The sound and the code')">
-      <!-- Everything together: the waves added up, and all the notes -->
-      <StrudelViews
-        owner="mix"
-        :analysers="mixAnalysers"
-        scope
-        :spectrum="false"
-        pianoroll
-        :playing="playing"
-        :waveform="firstWave"
-      />
       <CodeView :lines="lines" />
       <p v-if="lang === 'en'" class="rack__hint">
         The code writes itself as you change things. What just changed lights up blue. Each oscillator is its
@@ -486,6 +627,7 @@
     grid-template-columns: 200px minmax(0, 1fr) minmax(0, 380px);
     grid-template-areas:
       'bar bar bar'
+      'views views views'
       'tracks editor code'
       'tracks error code';
     gap: 20px 32px;
@@ -496,6 +638,7 @@
     grid-template-columns: 200px minmax(0, 1fr);
     grid-template-areas:
       'bar bar'
+      'views views'
       'tracks editor'
       'tracks error';
   }
@@ -740,6 +883,11 @@
     font-size: 14px;
   }
 
+  .studio__views {
+    grid-area: views;
+    min-width: 0;
+  }
+
   .studio__editor {
     grid-area: editor;
     display: grid;
@@ -761,6 +909,130 @@
 
   .studio__error {
     grid-area: error;
+  }
+
+  /* Record: a dot, a word, and while it records a square and a running time, so the state
+     shows in shape and text, not only in colour */
+  .rec {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid rgb(242 237 224 / 0.3);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .rec svg {
+    color: #ff8f7a;
+  }
+
+  .rec:hover {
+    border-color: var(--ink);
+  }
+
+  .rec--on {
+    border-color: #ff8f7a;
+    color: #ff8f7a;
+  }
+
+  .rec__time {
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+  }
+
+  /* The file row under the bar: empty until there is something to say */
+  .rec__status {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+    color: var(--ink-3);
+    font-size: 14px;
+  }
+
+  .rec__status:empty {
+    display: none;
+  }
+
+  .rec__file {
+    color: var(--ink);
+  }
+
+  .export {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px solid rgb(242 237 224 / 0.12);
+  }
+
+  .export__title {
+    font-family: var(--font-display);
+    font-size: 18px;
+    letter-spacing: 0.02em;
+    color: var(--ink-2);
+  }
+
+  .export__len {
+    display: grid;
+    gap: 4px;
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+
+  .export__select {
+    min-height: 36px;
+    border: 1px solid rgb(242 237 224 / 0.16);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+  }
+
+  .export__button {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid rgb(242 237 224 / 0.3);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .export__button:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
+
+  .export__button:disabled {
+    color: var(--ink-3);
+    cursor: progress;
+  }
+
+  .export__status {
+    margin: 0;
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+
+  .export__status:empty {
+    display: none;
+  }
+
+  .rec:focus-visible,
+  .rec__file:focus-visible,
+  .export__select:focus-visible,
+  .export__button:focus-visible {
+    outline: 2px solid var(--note);
+    outline-offset: 2px;
   }
 
   .track__pick:focus-visible,
@@ -930,6 +1202,7 @@
       grid-template-columns: 180px minmax(0, 1fr);
       grid-template-areas:
         'bar bar'
+        'views views'
         'tracks editor'
         'tracks error'
         'tracks code';
@@ -950,6 +1223,7 @@
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
         'bar'
+        'views'
         'tracks'
         'editor'
         'error'
@@ -969,9 +1243,10 @@
       display: none;
     }
 
-    .rack__play {
+    .rack__play,
+    .rec {
       min-height: 40px;
-      padding: 0 16px;
+      padding: 0 14px;
     }
 
     .bpm {

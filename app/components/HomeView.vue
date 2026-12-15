@@ -58,6 +58,13 @@
       )
     },
     {
+      q: t('Kan jeg tage min musik med over i Ableton?', 'Can I take my music into Ableton?'),
+      a: t(
+        'Ja, på to måder. Optag, ved siden af Spil, laver en WAV af alt, hvad der spiller, med effekterne. Læg den på et lydspor. Eksportér MIDI, under sporene, laver en .mid med ét spor pr. instrument og trommerne på kanal 10. Træk den ind på et MIDI-spor, og vælg selv lydene i Ableton. Filerne hedder som sangen og tempoet.',
+        'Yes, in two ways. Record, next to Play, makes a WAV of everything that plays, effects and all. Put it on an audio track. Export MIDI, under the tracks, makes a .mid with one track per instrument and the drums on channel 10. Drag it onto a MIDI track and pick the sounds in Ableton. The files are named after the song and the tempo.'
+      )
+    },
+    {
       q: t('Er der en trommemaskine?', 'Is there a drum machine?'),
       a: t(
         'Ja, to. Trommekortet i racket spiller TR-909, TR-808, TR-707 og LinnDrum, og Rytmeboksen er en hel trommemaskine bygget som 808’eren, med drejeknapper, A/B-variationer og fill-in.',
