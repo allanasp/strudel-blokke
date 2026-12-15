@@ -564,11 +564,14 @@
     font-size: 14px;
   }
 
+  /* The line under the tabs is a shadow, so the tab underlines can sit on it without
+     spilling out of the row and giving it a scrollbar */
   .tabs {
     display: flex;
     gap: 4px;
     overflow-x: auto;
-    border-bottom: 1px solid rgb(242 237 224 / 0.12);
+    overflow-y: hidden;
+    box-shadow: inset 0 -1px 0 rgb(242 237 224 / 0.12);
   }
 
   .tabs__tab {
@@ -579,7 +582,6 @@
     padding: 0 16px;
     border: 0;
     border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
     background: transparent;
     color: var(--ink-3);
     font: inherit;
@@ -623,8 +625,15 @@
 
 
   @media (max-width: 820px) {
+    /* The name on its own line, the buttons under it */
     .card__head {
+      flex-wrap: wrap;
       padding: 8px 12px 8px 16px;
+    }
+
+    .tabs__tab {
+      padding: 0 12px;
+      font-size: 15px;
     }
 
     .card__views {
