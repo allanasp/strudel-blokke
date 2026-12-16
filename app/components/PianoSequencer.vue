@@ -120,9 +120,14 @@
   const held = new Set<string>();
 
   function playKey(offset: number, addToChord: boolean) {
-    const midi = midiFor(offset);
+    playNote(midiFor(offset), addToChord);
+  }
+
+  /* A note from any key: the computer's, the piano on screen, or a MIDI keyboard */
+  function playNote(midi: number, addToChord: boolean) {
     const note = midiToNote(midi);
     preview(midi, props.sound);
+    const offset = midi - midiFor(0);
     pressed.add(offset);
     setTimeout(() => pressed.delete(offset), 160);
 
@@ -227,6 +232,39 @@
     held.delete(e.code);
     if (held.size === 0) chordTarget = null;
   }
+
+  /* A MIDI keyboard plays like the computer keys: a note lands on the chosen step, and keys
+     held down together make a chord. With Skriv ind off it only plays the sound. */
+  const midiIn = useMidiInput();
+  const midiWrite = ref(true);
+  const midiHeld = new Set<number>();
+  midiIn.onNote((e) => {
+    if (!props.active) return;
+    if (!e.on) {
+      midiHeld.delete(e.midi);
+      if (midiHeld.size === 0 && held.size === 0) chordTarget = null;
+      return;
+    }
+    if (!midiWrite.value) {
+      preview(e.midi, props.sound);
+      return;
+    }
+    if (midiHeld.size === 0 && held.size === 0) chordTarget = null;
+    midiHeld.add(e.midi);
+    playNote(e.midi, false);
+  });
+  const midiLabel = computed(() => {
+    const s = midiIn.state.value;
+    if (s === 'asking') return t('Venter på lov …', 'Waiting for permission …');
+    if (s === 'denied') return t('Browseren gav ikke lov til MIDI.', 'The browser did not allow MIDI.');
+    if (s === 'unsupported')
+      return t('Din browser kan ikke MIDI. Brug Chrome, Edge eller Firefox.', 'Your browser has no MIDI. Use Chrome, Edge or Firefox.');
+    if (s === 'on')
+      return midiIn.devices.value.length
+        ? midiIn.devices.value.join(', ')
+        : t('Intet keyboard fundet. Sæt det i, så kommer det.', 'No keyboard found. Plug it in and it appears.');
+    return '';
+  });
 
   function onPointer(offset: number, e: PointerEvent) {
     chordTarget = null;
@@ -409,6 +447,23 @@
       </div>
     </div>
 
+    <!-- A MIDI keyboard, connected with a click -->
+    <div class="midi">
+      <button
+        v-if="midiIn.state.value !== 'on'"
+        type="button"
+        class="tool"
+        :disabled="midiIn.state.value === 'asking'"
+        @click="midiIn.connect()"
+      >
+        {{ t('Tilslut MIDI-keyboard', 'Connect MIDI keyboard') }}
+      </button>
+      <label v-else class="midi__write">
+        <input v-model="midiWrite" type="checkbox" />
+        {{ t('Skriv tonerne ind', 'Write the notes in') }}
+      </label>
+      <span class="midi__status" role="status">{{ midiLabel }}</span>
+    </div>
     <!-- The piano folds out; its keys on the computer keyboard work either way -->
     <section class="fold">
       <button
@@ -469,6 +524,7 @@
           Tryk flere taster på én gang, eller hold <kbd>Shift</kbd>, for at lave en akkord.
           <kbd>1</kbd>–<kbd>4</kbd> holder tonen over flere trin, og <kbd>Shift</kbd> + <kbd>2</kbd>–<kbd>4</kbd>
           deler trinnet, så flere toner deler dets tid: <code>[e3 g3]</code>. Pilene flytter trinnet og takten.
+          Et MIDI-keyboard spiller på samme måde, når det er tilsluttet.
         </p>
         <p v-else class="seq__hint">
           Choose a step, and play a note. <kbd>A</kbd>–<kbd>Æ</kbd> are the white keys,
@@ -476,6 +532,7 @@
           Press several keys at once, or hold <kbd>Shift</kbd>, to make a chord.
           <kbd>1</kbd>–<kbd>4</kbd> hold the note over several steps, and <kbd>Shift</kbd> + <kbd>2</kbd>–<kbd>4</kbd>
           splits the step, so several notes share its time: <code>[e3 g3]</code>. The arrows move the step and the bar.
+          A MIDI keyboard plays the same way once it is connected.
         </p>
       </div>
     </section>
@@ -483,6 +540,39 @@
 </template>
 
 <style scoped>
+  /* The MIDI keyboard: a button until it is on, then whether its notes are written in */
+  .midi {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  .midi__write {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--ink-2);
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .midi__write input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--note);
+  }
+
+  .midi__status {
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+
+  .midi__status:empty {
+    display: none;
+  }
+
   .seq {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
